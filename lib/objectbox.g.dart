@@ -151,7 +151,7 @@ final _entities = <obx_int.ModelEntity>[
         type: 28,
         flags: 8,
         indexId: const obx_int.IdUid(3, 3289520274905075004),
-        hnswParams: obx_int.ModelHnswParams(dimensions: 512),
+        hnswParams: obx_int.ModelHnswParams(dimensions: 512, distanceType: 2),
       ),
       obx_int.ModelProperty(
         id: const obx_int.IdUid(9, 3457847204058994215),
@@ -249,7 +249,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(6, 9000331004368135959),
     name: 'SecureFile',
-    lastPropertyId: const obx_int.IdUid(3, 5328509157888539740),
+    lastPropertyId: const obx_int.IdUid(11, 3744036792143147019),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -259,16 +259,57 @@ final _entities = <obx_int.ModelEntity>[
         flags: 1,
       ),
       obx_int.ModelProperty(
-        id: const obx_int.IdUid(2, 510070222925384622),
-        name: 'assetId',
-        type: 9,
-        flags: 2080,
-        indexId: const obx_int.IdUid(5, 6611171340407742716),
-      ),
-      obx_int.ModelProperty(
         id: const obx_int.IdUid(3, 5328509157888539740),
         name: 'addedAt',
         type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 5752938698297535924),
+        name: 'originalAssetId',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 2351427703025920509),
+        name: 'securePath',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 2176273687788665946),
+        name: 'originalName',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 4723433542647788832),
+        name: 'mimeType',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 8385403854725062248),
+        name: 'thumbnailPath',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 8568090327612681513),
+        name: 'width',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 8603121778399626061),
+        name: 'height',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(11, 3744036792143147019),
+        name: 'duration',
+        type: 6,
         flags: 0,
       ),
     ],
@@ -325,8 +366,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
     lastRelationId: const obx_int.IdUid(0, 0),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [],
-    retiredIndexUids: const [],
-    retiredPropertyUids: const [],
+    retiredIndexUids: const [6611171340407742716],
+    retiredPropertyUids: const [510070222925384622],
     retiredRelationUids: const [],
     modelVersion: 5,
     modelVersionParserMinimum: 5,
@@ -656,11 +697,26 @@ obx_int.ModelDefinition getObjectBoxModel() {
         object.id = id;
       },
       objectToFB: (SecureFile object, fb.Builder fbb) {
-        final assetIdOffset = fbb.writeString(object.assetId);
-        fbb.startTable(4);
+        final originalAssetIdOffset = object.originalAssetId == null
+            ? null
+            : fbb.writeString(object.originalAssetId!);
+        final securePathOffset = fbb.writeString(object.securePath);
+        final originalNameOffset = fbb.writeString(object.originalName);
+        final mimeTypeOffset = fbb.writeString(object.mimeType);
+        final thumbnailPathOffset = object.thumbnailPath == null
+            ? null
+            : fbb.writeString(object.thumbnailPath!);
+        fbb.startTable(12);
         fbb.addInt64(0, object.id);
-        fbb.addOffset(1, assetIdOffset);
         fbb.addInt64(2, object.addedAt.millisecondsSinceEpoch);
+        fbb.addOffset(3, originalAssetIdOffset);
+        fbb.addOffset(4, securePathOffset);
+        fbb.addOffset(5, originalNameOffset);
+        fbb.addOffset(6, mimeTypeOffset);
+        fbb.addOffset(7, thumbnailPathOffset);
+        fbb.addInt64(8, object.width);
+        fbb.addInt64(9, object.height);
+        fbb.addInt64(10, object.duration);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -673,15 +729,52 @@ obx_int.ModelDefinition getObjectBoxModel() {
           4,
           0,
         );
-        final assetIdParam = const fb.StringReader(
+        final originalAssetIdParam = const fb.StringReader(
           asciiOptimization: true,
-        ).vTableGet(buffer, rootOffset, 6, '');
+        ).vTableGetNullable(buffer, rootOffset, 10);
+        final securePathParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 12, '');
+        final originalNameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 14, '');
+        final mimeTypeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 16, '');
+        final thumbnailPathParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 18);
+        final widthParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          20,
+          0,
+        );
+        final heightParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          22,
+          0,
+        );
+        final durationParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          24,
+          0,
+        );
         final addedAtParam = DateTime.fromMillisecondsSinceEpoch(
           const fb.Int64Reader().vTableGet(buffer, rootOffset, 8, 0),
         );
         final object = SecureFile(
           id: idParam,
-          assetId: assetIdParam,
+          originalAssetId: originalAssetIdParam,
+          securePath: securePathParam,
+          originalName: originalNameParam,
+          mimeType: mimeTypeParam,
+          thumbnailPath: thumbnailPathParam,
+          width: widthParam,
+          height: heightParam,
+          duration: durationParam,
           addedAt: addedAtParam,
         );
 
@@ -856,13 +949,48 @@ class SecureFile_ {
     _entities[5].properties[0],
   );
 
-  /// See [SecureFile.assetId].
-  static final assetId = obx.QueryStringProperty<SecureFile>(
+  /// See [SecureFile.addedAt].
+  static final addedAt = obx.QueryDateProperty<SecureFile>(
     _entities[5].properties[1],
   );
 
-  /// See [SecureFile.addedAt].
-  static final addedAt = obx.QueryDateProperty<SecureFile>(
+  /// See [SecureFile.originalAssetId].
+  static final originalAssetId = obx.QueryStringProperty<SecureFile>(
     _entities[5].properties[2],
+  );
+
+  /// See [SecureFile.securePath].
+  static final securePath = obx.QueryStringProperty<SecureFile>(
+    _entities[5].properties[3],
+  );
+
+  /// See [SecureFile.originalName].
+  static final originalName = obx.QueryStringProperty<SecureFile>(
+    _entities[5].properties[4],
+  );
+
+  /// See [SecureFile.mimeType].
+  static final mimeType = obx.QueryStringProperty<SecureFile>(
+    _entities[5].properties[5],
+  );
+
+  /// See [SecureFile.thumbnailPath].
+  static final thumbnailPath = obx.QueryStringProperty<SecureFile>(
+    _entities[5].properties[6],
+  );
+
+  /// See [SecureFile.width].
+  static final width = obx.QueryIntegerProperty<SecureFile>(
+    _entities[5].properties[7],
+  );
+
+  /// See [SecureFile.height].
+  static final height = obx.QueryIntegerProperty<SecureFile>(
+    _entities[5].properties[8],
+  );
+
+  /// See [SecureFile.duration].
+  static final duration = obx.QueryIntegerProperty<SecureFile>(
+    _entities[5].properties[9],
   );
 }

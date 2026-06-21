@@ -52,16 +52,17 @@ dependencies:
   path_provider: ^2.1.4
   path: ^1.9.0
   shared_preferences: ^2.2.3
-  flutter_secure_storage: ^9.2.2
+  flutter_secure_storage: ^10.3.1
 
   # Permissions & Auth
   permission_handler: ^11.3.1
   local_auth: ^2.3.0
 
-  # ML Kit
-  google_mlkit_text_recognition: ^0.13.1
-  google_mlkit_face_detection: ^0.11.0
-  google_mlkit_image_labeling: ^0.12.0
+  # ML Kit — معطّلة مؤقتاً لتسريع البناء (مش مستخدمة حالياً).
+  # لإعادة التفعيل: شيل التعليق + فعّل ocr_service.dart و face_service.dart ثم flutter pub get
+  # google_mlkit_text_recognition: ^0.13.1
+  # google_mlkit_face_detection: ^0.11.0
+  # google_mlkit_image_labeling: ^0.12.0
 
   # Image Processing
   image: ^4.1.7
@@ -75,6 +76,9 @@ dependencies:
   cached_network_image: ^3.3.1
   flutter_staggered_grid_view: ^0.7.0
   intl: ^0.19.0
+
+  # Sharing
+  share_plus: ^13.1.0
 
 
 dev_dependencies:

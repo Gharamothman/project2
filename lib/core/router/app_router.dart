@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
+import '../../features/selection/selection_controller.dart';
+import '../../features/secure/secure_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/permissions/permissions_screen.dart';
 import '../../features/home/home_screen.dart';
@@ -80,15 +82,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class MainScaffold extends StatefulWidget {
+class MainScaffold extends ConsumerStatefulWidget {
   final Widget child;
   const MainScaffold({super.key, required this.child});
 
   @override
-  State<MainScaffold> createState() => _MainScaffoldState();
+  ConsumerState<MainScaffold> createState() => _MainScaffoldState();
 }
 
-class _MainScaffoldState extends State<MainScaffold> {
+class _MainScaffoldState extends ConsumerState<MainScaffold> {
   int _idx = 0;
   static const _tabs = [
     AppRoutes.home, AppRoutes.search,
@@ -97,31 +99,40 @@ class _MainScaffoldState extends State<MainScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    // نخفي شريط التنقّل وقت التحديد المتعدد حتى ما يصير بارين فوق بعض.
+    final selecting = ref.watch(selectionProvider).active;
     return Scaffold(
       body: widget.child,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: selecting
+          ? null
+          : NavigationBar(
         selectedIndex: _idx,
-        indicatorColor : Colors.white,
-      backgroundColor: AppColors.navyDeep.withOpacity(0.1),
+        height: 64,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        indicatorColor: AppColors.mintAccent.withOpacity(0.22),
+        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         onDestinationSelected: (i) {
           setState(() => _idx = i);
           context.go(_tabs[i]);
         },
         destinations: const [
           NavigationDestination(
-              icon: Icon(Icons.home_outlined),
+              icon: Icon(Icons.home_outlined, color: AppColors.textSecondary),
               selectedIcon: Icon(Icons.home, color: AppColors.navyDeep),
               label: 'Home'),
           NavigationDestination(
-              icon: Icon(Icons.search_outlined),
+              icon: Icon(Icons.search_outlined, color: AppColors.textSecondary),
               selectedIcon: Icon(Icons.search, color: AppColors.navyDeep),
               label: 'Search'),
           NavigationDestination(
-              icon: Icon(Icons.photo_album_outlined),
+              icon: Icon(Icons.photo_album_outlined,
+                  color: AppColors.textSecondary),
               selectedIcon: Icon(Icons.photo_album, color: AppColors.navyDeep),
               label: 'Albums'),
           NavigationDestination(
-              icon: Icon(Icons.auto_awesome_outlined),
+              icon: Icon(Icons.auto_awesome_outlined,
+                  color: AppColors.textSecondary),
               selectedIcon: Icon(Icons.auto_awesome, color: AppColors.navyDeep),
               label: 'For You'),
         ],

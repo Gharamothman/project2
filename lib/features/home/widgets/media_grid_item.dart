@@ -7,13 +7,30 @@ import '../../../data/models/media_item.dart';
 class MediaGridItem extends StatelessWidget {
   final MediaItem item;
   final VoidCallback onTap;
-  const MediaGridItem({super.key, required this.item, required this.onTap});
+  final VoidCallback? onLongPress;
+
+  /// وضع التحديد فعّال (يظهر دائرة الاختيار).
+  final bool selectionMode;
+
+  /// هل هذا العنصر محدّد حالياً؟
+  final bool selected;
+
+  const MediaGridItem({
+    super.key,
+    required this.item,
+    required this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.selected = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Stack(fit: StackFit.expand, children: [
+        // الصورة — بدون أي wrappers بوضع التصفح العادي (أداء كامل).
         Image(
           image: AssetEntityImageProvider(
             item.asset,
@@ -38,6 +55,7 @@ class MediaGridItem extends StatelessWidget {
                 color: AppColors.textHint, size: 20),
           ),
         ),
+
         if (item.isVideo)
           Positioned(
             bottom: 5, right: 5,
@@ -50,7 +68,8 @@ class MediaGridItem extends StatelessWidget {
                   color: Colors.white, size: 13),
             ),
           ),
-        if (item.aiCaption != null)
+
+        if (item.aiCaption != null && !selectionMode)
           Positioned(
             top: 4, left: 4,
             child: Container(
@@ -59,6 +78,27 @@ class MediaGridItem extends StatelessWidget {
                   color: AppColors.mintAccent, shape: BoxShape.circle),
               child: const Icon(Icons.auto_awesome,
                   color: Colors.white, size: 8),
+            ),
+          ),
+
+        // ── طبقة التحديد: بترسم فقط بوضع التحديد (صفر حِمل بالتصفح العادي) ──
+        if (selectionMode && selected)
+          Container(color: AppColors.navyDeep.withOpacity(0.35)),
+
+        if (selectionMode)
+          Positioned(
+            top: 4, right: 4,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? AppColors.mintAccent : Colors.black26,
+                border: Border.all(color: Colors.white, width: 1.5),
+              ),
+              child: selected
+                  ? const Icon(Icons.check, color: Colors.white, size: 14)
+                  : null,
             ),
           ),
       ]),

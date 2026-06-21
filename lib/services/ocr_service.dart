@@ -1,3 +1,7 @@
+// ⚠️ معطّل مؤقتاً — مكتبة google_mlkit_text_recognition مشالة من pubspec لتسريع البناء.
+// هاي الخدمة مش مستخدمة بأي شاشة حالياً. لإعادة التفعيل:
+//   1) شيل التعليق عن السطر بـ pubspec.yaml   2) احذف /* و */ تحت   3) flutter pub get
+/*
 import 'dart:io';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
@@ -61,3 +65,4 @@ class OcrService {
     _recognizerArabic.close();
   }
 }
+*/

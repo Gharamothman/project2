@@ -4,7 +4,6 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_sizes.dart';
 import '../../../core/router/app_router.dart';
 import '../../../data/repositories/media_repository.dart';
 
@@ -44,7 +43,7 @@ class FolderAlbumsController extends StateNotifier<FolderAlbumsState> {
       final albums = await _repo.getFolderAlbums();
       state = state.copyWith(albums: albums, loading: false);
     } catch (e) {
-      state = state.copyWith(loading: false, error: 'خطأ في تحميل الألبومات');
+      state = state.copyWith(loading: false, error: 'Failed to load albums');
     }
   }
 }
@@ -76,18 +75,18 @@ class FolderAlbumsTab extends ConsumerWidget {
 
     if (state.albums.isEmpty) {
       return const Center(
-        child: Text('لا توجد ألبومات',
+        child: Text('No albums',
             style: TextStyle(color: AppColors.textSecondary)),
       );
     }
 
     return GridView.builder(
-      padding: const EdgeInsets.all(AppSizes.md),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisSpacing: AppSizes.md,
-        crossAxisSpacing: AppSizes.md,
-        childAspectRatio: 0.85,
+        mainAxisSpacing: 18,
+        crossAxisSpacing: 14,
+        childAspectRatio: 0.82,
       ),
       itemCount: state.albums.length,
       itemBuilder: (context, index) {
@@ -117,40 +116,59 @@ class _AlbumCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-              child: album.coverAsset != null
-                  ? Image(
-                      image: AssetEntityImageProvider(
-                        album.coverAsset!,
-                        isOriginal: false,
-                        thumbnailSize: const ThumbnailSize.square(400),
-                      ),
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorBuilder: (_, __, ___) => _placeholder(),
-                    )
-                  : _placeholder(),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.navyDeep.withOpacity(0.10),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: album.coverAsset != null
+                    ? Image(
+                        image: AssetEntityImageProvider(
+                          album.coverAsset!,
+                          isOriginal: false,
+                          thumbnailSize: const ThumbnailSize.square(400),
+                        ),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        errorBuilder: (_, __, ___) => _placeholder(),
+                      )
+                    : _placeholder(),
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            album.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          // ── عدد الصور ──
-          Text(
-            '${album.count} عنصر',
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  album.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${album.count} items',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -160,7 +178,7 @@ class _AlbumCard extends StatelessWidget {
 
   Widget _placeholder() {
     return Container(
-      color: AppColors.textHint.withOpacity(0.15),
+      color: AppColors.navyDeep.withOpacity(0.06),
       child: const Center(
         child: Icon(Icons.photo_album_outlined,
             color: AppColors.textHint, size: 40),

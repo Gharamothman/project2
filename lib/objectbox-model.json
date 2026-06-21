@@ -190,7 +190,7 @@
     },
     {
       "id": "6:9000331004368135959",
-      "lastPropertyId": "3:5328509157888539740",
+      "lastPropertyId": "11:3744036792143147019",
       "name": "SecureFile",
       "properties": [
         {
@@ -200,16 +200,49 @@
           "flags": 1
         },
         {
-          "id": "2:510070222925384622",
-          "name": "assetId",
-          "indexId": "5:6611171340407742716",
-          "type": 9,
-          "flags": 2080
-        },
-        {
           "id": "3:5328509157888539740",
           "name": "addedAt",
           "type": 10
+        },
+        {
+          "id": "4:5752938698297535924",
+          "name": "originalAssetId",
+          "type": 9
+        },
+        {
+          "id": "5:2351427703025920509",
+          "name": "securePath",
+          "type": 9
+        },
+        {
+          "id": "6:2176273687788665946",
+          "name": "originalName",
+          "type": 9
+        },
+        {
+          "id": "7:4723433542647788832",
+          "name": "mimeType",
+          "type": 9
+        },
+        {
+          "id": "8:8385403854725062248",
+          "name": "thumbnailPath",
+          "type": 9
+        },
+        {
+          "id": "9:8568090327612681513",
+          "name": "width",
+          "type": 6
+        },
+        {
+          "id": "10:8603121778399626061",
+          "name": "height",
+          "type": 6
+        },
+        {
+          "id": "11:3744036792143147019",
+          "name": "duration",
+          "type": 6
         }
       ],
       "relations": []
@@ -222,8 +255,12 @@
   "modelVersion": 5,
   "modelVersionParserMinimum": 5,
   "retiredEntityUids": [],
-  "retiredIndexUids": [],
-  "retiredPropertyUids": [],
+  "retiredIndexUids": [
+    6611171340407742716
+  ],
+  "retiredPropertyUids": [
+    510070222925384622
+  ],
   "retiredRelationUids": [],
   "version": 1
 }

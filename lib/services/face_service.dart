@@ -1,3 +1,7 @@
+// ⚠️ معطّل مؤقتاً — مكتبة google_mlkit_face_detection مشالة من pubspec لتسريع البناء.
+// هاي الخدمة مش مستخدمة بأي شاشة حالياً. لإعادة التفعيل:
+//   1) شيل التعليق عن السطر بـ pubspec.yaml   2) احذف /* و */ تحت   3) flutter pub get
+/*
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
 class FaceService {
@@ -29,3 +33,4 @@ class FaceService {
 
   void dispose() => _detector.close();
 }
+*/

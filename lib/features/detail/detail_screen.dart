@@ -1,16 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/router/app_router.dart';
+import '../../data/database/objectbox/secure_repo.dart';
+import '../../main.dart';
 import '../../data/models/media_item.dart';
 
+// ═══════════════════════════════════════════════════════════════
+// DetailScreen
+//
+// يستقبل:
+//   - assetId   : ID الصورة/الفيديو اللي ضُغط عليها
+//   - allItems  : كل قائمة الـ MediaItem (الصور والفيديوهات)
+//                 عشان نقدر نتنقل بالسوايب يمين/يسار
+//
+// السوايب يعمل بـ PageView.builder:
+//   - كل صفحة = صورة أو فيديو
+//   - نبدأ على الـ index تبع الصورة المضغوطة
+//   - لما تتغير الصفحة نوقف الفيديو القديم ونهيئ الجديد
+// ═══════════════════════════════════════════════════════════════
 class DetailScreen extends StatefulWidget {
   final String assetId;
-  final List<MediaItem> allItems;
+  final List<MediaItem> allItems; // القائمة الكاملة للسوايب
 
   const DetailScreen({
     super.key,
@@ -26,19 +43,25 @@ class _DetailScreenState extends State<DetailScreen> {
   late PageController _pageCtrl;
   late int _currentIndex;
   bool _uiVisible = true;
+
+  // نخزن VideoController لكل فيديو تم تهيئته
+  // Key = index في القائمة
   final Map<int, _VideoState> _videoStates = {};
 
   @override
   void initState() {
     super.initState();
 
+    // نجد index الصورة المضغوطة في القائمة
     _currentIndex = widget.allItems
         .indexWhere((item) => item.id == widget.assetId);
 
+    // إذا ما لقيناها نبدأ من 0
     if (_currentIndex < 0) _currentIndex = 0;
 
     _pageCtrl = PageController(initialPage: _currentIndex);
 
+    // هيئ الفيديو الأول إذا كان فيديو
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _prepareVideoAt(_currentIndex);
     });
@@ -55,10 +78,15 @@ class _DetailScreenState extends State<DetailScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
+
+  // ─────────────────────────────────────────
+  // تهيئة فيديو بـ index معين
+  // نسبق ونهيئ الفيديو التالي/السابق أيضاً (prefetch)
+  // ─────────────────────────────────────────
   Future<void> _prepareVideoAt(int index) async {
     final item = widget.allItems[index];
     if (!item.isVideo) return;
-    if (_videoStates.containsKey(index)) return;
+    if (_videoStates.containsKey(index)) return; // مهيأ مسبقاً
 
     final file = await item.asset.originFile;
     if (file == null || !mounted) return;
@@ -68,7 +96,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
     final chewie = ChewieController(
       videoPlayerController: player,
-      autoPlay: false,
+      autoPlay: false, // لا يشتغل تلقائي — فقط لما يكون الصفحة الحالية
       looping: false,
       aspectRatio: item.asset.width / item.asset.height,
       materialProgressColors: ChewieProgressColors(
@@ -85,14 +113,21 @@ class _DetailScreenState extends State<DetailScreen> {
       });
     }
   }
- void _onPageChanged(int newIndex) {
+
+  // ─────────────────────────────────────────
+  // لما تتغير الصفحة بالسوايب
+  // ─────────────────────────────────────────
+  void _onPageChanged(int newIndex) {
+    // وقّف الفيديو السابق
     final oldVs = _videoStates[_currentIndex];
     oldVs?.player.pause();
 
     setState(() => _currentIndex = newIndex);
 
+    // هيئ الفيديو الجديد إذا كان فيديو
     _prepareVideoAt(newIndex);
 
+    // prefetch: هيئ الفيديو التالي والسابق مسبقاً
     if (newIndex + 1 < widget.allItems.length) {
       _prepareVideoAt(newIndex + 1);
     }
@@ -132,6 +167,7 @@ class _DetailScreenState extends State<DetailScreen> {
               overflow: TextOverflow.ellipsis,
             ),
             Text(
+              // عرض الموضع: "12 / 240"
               '${_currentIndex + 1} / ${widget.allItems.length}',
               style: const TextStyle(
                   fontSize: 11, color: Colors.white54),
@@ -179,6 +215,9 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 }
 
+// ─────────────────────────────────────────
+// صفحة صورة واحدة
+// ─────────────────────────────────────────
 class _ImagePage extends StatelessWidget {
   final MediaItem item;
   final VoidCallback onTap;
@@ -197,11 +236,12 @@ class _ImagePage extends StatelessWidget {
           child: Image(
             image: AssetEntityImageProvider(
               item.asset,
-              isOriginal: true,
+              isOriginal: true, // جودة كاملة في التفاصيل
             ),
             fit: BoxFit.contain,
             loadingBuilder: (_, child, progress) {
               if (progress == null) return child;
+              // أثناء التحميل: thumbnail + progress indicator
               return Stack(
                 alignment: Alignment.center,
                 children: [
@@ -235,9 +275,12 @@ class _ImagePage extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────────
+// صفحة فيديو واحد
+// ─────────────────────────────────────────
 class _VideoPage extends StatelessWidget {
   final MediaItem item;
-  final _VideoState? videoState;
+  final _VideoState? videoState; // null = لسا بيتهيأ
   final bool isActive;
   final VoidCallback onTap;
 
@@ -250,6 +293,7 @@ class _VideoPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // لسا بيتحمل
     if (videoState == null) {
       return GestureDetector(
         onTap: onTap,
@@ -271,11 +315,18 @@ class _VideoPage extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────────
+// Model داخلي لحالة الفيديو
+// ─────────────────────────────────────────
 class _VideoState {
   final VideoPlayerController player;
   final ChewieController? chewie;
   _VideoState({required this.player, this.chewie});
 }
+
+// ─────────────────────────────────────────
+// Bottom Toolbar
+// ─────────────────────────────────────────
 class _BottomToolbar extends StatelessWidget {
   final MediaItem item;
   const _BottomToolbar({required this.item});
@@ -291,7 +342,7 @@ class _BottomToolbar extends StatelessWidget {
         children: [
           _Btn(icon: Icons.edit_outlined,       label: 'Edit',   onTap: () {}),
           _Btn(icon: Icons.share_outlined,       label: 'Share',  onTap: () {}),
-          _Btn(icon: Icons.lock_outline,         label: 'Secure', onTap: () {}),
+          // _SecureBtn(item: item),
           _Btn(icon: Icons.delete_outline,       label: 'Delete',
               onTap: () {}, color: AppColors.errorRed),
         ],
@@ -351,3 +402,46 @@ class _Opt extends StatelessWidget {
     onTap: () { Navigator.pop(context); onTap(); },
   );
 }
+//
+// // زر Secure في detail — يضيف/يشيل من المجلد السري
+// class _SecureBtn extends ConsumerWidget {
+//   final MediaItem item;
+//   const _SecureBtn({required this.item});
+//
+//   @override
+//   Widget build(BuildContext context, WidgetRef ref) {
+//     final repo = SecureRepo(ref.read(objectBoxProvider));
+//     final isSecure = repo.isSecure(item.id);
+//
+//     return GestureDetector(
+//       onTap: () {
+//         if (isSecure) {
+//           repo.removeFile(item.id);
+//           ScaffoldMessenger.of(context).showSnackBar(
+//             const SnackBar(content: Text('Removed from Secure Folder')),
+//           );
+//         } else {
+//           repo.addFile(item.id);
+//           ScaffoldMessenger.of(context).showSnackBar(
+//             const SnackBar(content: Text('Added to Secure Folder')),
+//           );
+//         }
+//       },
+//       child: Column(mainAxisSize: MainAxisSize.min, children: [
+//         Icon(
+//           isSecure ? Icons.lock_rounded : Icons.lock_outline,
+//           color: isSecure ? AppColors.mintAccent : Colors.white,
+//           size: 24,
+//         ),
+//         const SizedBox(height: 4),
+//         Text(
+//           isSecure ? 'Secured' : 'Secure',
+//           style: TextStyle(
+//             color: isSecure ? AppColors.mintAccent : Colors.white,
+//             fontSize: 11, fontWeight: FontWeight.w500,
+//           ),
+//         ),
+//       ]),
+//     );
+//   }
+// }

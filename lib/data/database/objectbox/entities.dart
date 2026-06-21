@@ -8,13 +8,11 @@ class MediaAnalysis {
 
   @Unique()
   String assetId;
-
-  // نتائج ML Kit
-  String? aiCaption;      // وصف تلقائي للصورة
-  String? extractedText;  // نص OCR
+  String? aiCaption;
+  String? extractedText;
   String? sentiment;      // 'positive' | 'negative' | 'neutral'
   double? credibilityScore;
-  String? labelsJson;     // List<String> مخزنة كـ JSON string
+  String? labelsJson;
 
   @HnswIndex(dimensions: 512, distanceType: VectorDistanceType.cosine)
   Float32List? embedding;
@@ -35,13 +33,14 @@ class MediaAnalysis {
     this.isAnalyzed = false,
   });
 }
+
 @Entity()
 class PersonGroup {
   @Id()
   int id = 0;
 
-  String groupId;
-  String name;
+  String groupId;    // UUID نولده نحن
+  String name;       // اسم الشخص (قابل للتعديل)
   String? coverAssetId;
   DateTime createdAt;
 
@@ -57,6 +56,7 @@ class PersonGroup {
     required this.createdAt,
   });
 }
+
 @Entity()
 class PersonAsset {
   @Id()
@@ -72,22 +72,38 @@ class PersonAsset {
     required this.assetId,
   });
 }
+
 @Entity()
 class SecureFile {
   @Id()
   int id = 0;
 
-  @Unique()
-  String assetId;
-
+  String? originalAssetId;
+  String securePath;
+  String originalName;
+  String mimeType;
+  String? thumbnailPath;
+  int width;
+  int height;
+  int duration;
   DateTime addedAt;
 
   SecureFile({
     this.id = 0,
-    required this.assetId,
+    this.originalAssetId,
+    required this.securePath,
+    required this.originalName,
+    required this.mimeType,
+    this.thumbnailPath,
+    this.width = 0,
+    this.height = 0,
+    this.duration = 0,
     required this.addedAt,
   });
+
+  bool get isVideo => mimeType == 'video';
 }
+
 @Entity()
 class DuplicateGroup {
   @Id()
@@ -113,7 +129,7 @@ class DuplicateMember {
 
   String assetId;
   String phash;
-  int hammingDistance;
+  int hammingDistance;  // المسافة عن الـ groupHash
 
   final group = ToOne<DuplicateGroup>();
 

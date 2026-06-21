@@ -1,35 +1,176 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:photo_manager/photo_manager.dart';
-import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_sizes.dart';
 import '../core/router/app_router.dart';
 import '../data/models/media_item.dart';
 import '../data/repositories/media_repository.dart';
-import 'detail/detail_screen.dart';
+import 'home/widgets/media_grid_item.dart';
+
+// ── واجهة "Coming soon" عصرية مشتركة ─────────────────────────
+class _ComingSoon extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final String subtitle;
+  final bool showBack;
+  const _ComingSoon({
+    required this.title,
+    required this.icon,
+    this.subtitle = 'Coming soon',
+    this.showBack = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: AppColors.lightBackground,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 16, 6),
+                child: Row(
+                  children: [
+                    if (showBack) ...[
+                      _CircleBtn(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: () => context.pop()),
+                      const SizedBox(width: 12),
+                    ],
+                    Text(title,
+                        style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          color: AppColors.navyDeep.withOpacity(0.06),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon,
+                            color: AppColors.navyDeep.withOpacity(0.55),
+                            size: 44),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(subtitle,
+                          style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// زر دائري عصري (رجوع/أيقونة) — أبيض بظل خفيف
+class _CircleBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _CircleBtn({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 42,
+        height: 42,
+        child: Material(
+          color: Colors.white,
+          elevation: 1.5,
+          shadowColor: AppColors.navyDeep.withOpacity(0.2),
+          shape: CircleBorder(
+              side: BorderSide(color: AppColors.navyDeep.withOpacity(0.06))),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child:
+                Center(child: Icon(icon, color: AppColors.navyDeep, size: 20)),
+          ),
+        ),
+      );
+}
 
 class SearchScreen extends StatelessWidget {
   const SearchScreen({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(backgroundColor: AppColors.navyDeep,
-          title: const Text('Smart Search', style: TextStyle(color: Colors.white))),
-      body: const Center(child: Text('Coming soon',
-          style: TextStyle(color: AppColors.textSecondary))));
+  Widget build(BuildContext context) =>
+      const _ComingSoon(title: 'Search', icon: Icons.search_rounded);
 }
 
 class AlbumsScreen extends StatelessWidget {
   const AlbumsScreen({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(backgroundColor: AppColors.navyDeep,
-          title: const Text('Smart Albums', style: TextStyle(color: Colors.white))),
-      body: const Center(child: Text('AI Albums — Coming soon',
-          style: TextStyle(color: AppColors.textSecondary))));
+  Widget build(BuildContext context) => const _ComingSoon(
+        title: 'Smart Albums',
+        icon: Icons.auto_awesome_mosaic_rounded,
+        subtitle: 'AI albums — coming soon',
+      );
 }
 
+class SuggestionsScreen extends StatelessWidget {
+  const SuggestionsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const _ComingSoon(
+        title: 'For You',
+        icon: Icons.auto_awesome_rounded,
+      );
+}
+
+class EditingScreen extends StatelessWidget {
+  final String assetId;
+  const EditingScreen({super.key, required this.assetId});
+  @override
+  Widget build(BuildContext context) => const _ComingSoon(
+        title: 'Edit',
+        icon: Icons.tune_rounded,
+        showBack: true,
+      );
+}
+
+class OcrScreen extends StatelessWidget {
+  final String assetId;
+  const OcrScreen({super.key, required this.assetId});
+  @override
+  Widget build(BuildContext context) => const _ComingSoon(
+        title: 'Extract Text',
+        icon: Icons.text_fields_rounded,
+        showBack: true,
+      );
+}
+
+class VideoScreen extends StatelessWidget {
+  final String assetId;
+  const VideoScreen({super.key, required this.assetId});
+  @override
+  Widget build(BuildContext context) => const _ComingSoon(
+        title: 'Video Summary',
+        icon: Icons.movie_outlined,
+        showBack: true,
+      );
+}
+
+// ── تفاصيل الألبوم — بستايل الرئيسية العصري ──────────────────
 class AlbumDetailScreen extends ConsumerStatefulWidget {
   final AlbumInfo album;
   const AlbumDetailScreen({super.key, required this.album});
@@ -86,137 +227,82 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.lightBackground,
-      appBar: AppBar(
-        backgroundColor: AppColors.navyDeep,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.album.name,
-              style: const TextStyle(color: Colors.white, fontSize: 16,
-                  fontWeight: FontWeight.w600)),
-          Text('${widget.album.count} items',
-              style: const TextStyle(color: Colors.white60, fontSize: 11)),
-        ]),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.navyDeep))
-          : GridView.builder(
-        controller: _scrollCtrl,
-        padding: const EdgeInsets.all(AppSizes.gridSpacing),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisSpacing: AppSizes.gridSpacing,
-          crossAxisSpacing: AppSizes.gridSpacing,
-        ),
-        itemCount: _items.length + (_loadingMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index >= _items.length) {
-            return const Center(
-                child: CircularProgressIndicator(
-                    color: AppColors.navyDeep, strokeWidth: 2));
-          }
-          final item = _items[index];
-          return GestureDetector(
-            onTap: () {
-              context.push(
-                AppRoutes.detail,
-                extra: {
-                  'id': item.id,
-                  'items': _items,
-                },
-              );
-            },
-            child: Stack(fit: StackFit.expand, children: [
-              Image(
-                image: AssetEntityImageProvider(item.asset,
-                    isOriginal: false,
-                    thumbnailSize: const ThumbnailSize.square(200)),
-                fit: BoxFit.cover,
-                frameBuilder: (_, child, frame, sync) {
-                  if (sync) return child;
-                  return AnimatedOpacity(
-                    opacity: frame != null ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 150),
-                    child: frame != null
-                        ? child
-                        : Container(color: AppColors.textHint.withOpacity(0.12)),
-                  );
-                },
-                errorBuilder: (_, __, ___) => Container(
-                  color: AppColors.textHint.withOpacity(0.12),
-                  child: const Icon(Icons.broken_image_outlined,
-                      color: AppColors.textHint, size: 20),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: AppColors.lightBackground,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 16, 8),
+                child: Row(
+                  children: [
+                    _CircleBtn(
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () => context.pop()),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(widget.album.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5)),
+                          Text('${widget.album.count} items',
+                              style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (item.isVideo)
-                Positioned(
-                  bottom: 5, right: 5,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(4)),
-                    child: const Icon(Icons.play_arrow_rounded,
-                        color: Colors.white, size: 13),
-                  ),
-                ),
-            ]),
-          );
-        },
+              Expanded(
+                child: _loading
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                            color: AppColors.navyDeep))
+                    : GridView.builder(
+                        controller: _scrollCtrl,
+                        padding: const EdgeInsets.all(AppSizes.gridSpacing),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: AppSizes.gridCrossAxisCount,
+                          mainAxisSpacing: AppSizes.gridSpacing,
+                          crossAxisSpacing: AppSizes.gridSpacing,
+                        ),
+                        itemCount: _items.length + (_loadingMore ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (index >= _items.length) {
+                            return const Center(
+                                child: CircularProgressIndicator(
+                                    color: AppColors.navyDeep, strokeWidth: 2));
+                          }
+                          final item = _items[index];
+                          return MediaGridItem(
+                            item: item,
+                            onTap: () => context.push(
+                              AppRoutes.detail,
+                              extra: {'id': item.id, 'items': _items},
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
-}
-
-class EditingScreen extends StatelessWidget {
-  final String assetId;
-  const EditingScreen({super.key, required this.assetId});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(backgroundColor: AppColors.navyDeep,
-          title: const Text('Edit', style: TextStyle(color: Colors.white))),
-      body: const Center(child: Text('Coming soon',
-          style: TextStyle(color: AppColors.textSecondary))));
-}
-
-class OcrScreen extends StatelessWidget {
-  final String assetId;
-  const OcrScreen({super.key, required this.assetId});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(backgroundColor: AppColors.navyDeep,
-          title: const Text('Extract Text', style: TextStyle(color: Colors.white))),
-      body: const Center(child: Text('Coming soon',
-          style: TextStyle(color: AppColors.textSecondary))));
-}
-
-class SecureScreen extends StatelessWidget {
-  const SecureScreen({super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(backgroundColor: AppColors.navyDeep,
-          title: const Text('Secure Folder', style: TextStyle(color: Colors.white))),
-      body: const Center(child: Text('Coming soon',
-          style: TextStyle(color: AppColors.textSecondary))));
-}
-
-class SuggestionsScreen extends StatelessWidget {
-  const SuggestionsScreen({super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(backgroundColor: AppColors.navyDeep,
-          title: const Text('For You', style: TextStyle(color: Colors.white))),
-      body: const Center(child: Text('Coming soon',
-          style: TextStyle(color: AppColors.textSecondary))));
-}
-
-class VideoScreen extends StatelessWidget {
-  final String assetId;
-  const VideoScreen({super.key, required this.assetId});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(backgroundColor: AppColors.navyDeep,
-          title: const Text('Video Summary', style: TextStyle(color: Colors.white))),
-      body: const Center(child: Text('Coming soon',
-          style: TextStyle(color: AppColors.textSecondary))));
 }

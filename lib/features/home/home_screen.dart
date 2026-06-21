@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,8 @@ import '../../data/models/media_item.dart';
 import '../../data/repositories/media_repository.dart';
 import 'widgets/media_grid_item.dart';
 import 'widgets/folder_albums_tab.dart';
+import '../selection/selection_controller.dart';
+import '../selection/selection_actions.dart';
 enum MediaFilter {
   all,
   images,
@@ -127,7 +130,7 @@ class HomeController extends StateNotifier<HomeState> {
     } catch (e) {
       state = state.copyWith(
         loading: false,
-        error: 'حدث خطأ: $e',
+        error: 'Something went wrong: $e',
       );
     }
   }
@@ -176,6 +179,18 @@ class HomeController extends StateNotifier<HomeState> {
     if (filter != MediaFilter.folders) {
       await loadFirstPage();
     }
+  }
+
+  /// إزالة عناصر من القائمة بعد حذفها فعلياً (بدون إعادة تحميل كاملة).
+  void removeByIds(List<String> ids) {
+    if (ids.isEmpty) return;
+    final set = ids.toSet();
+    final remaining = state.items.where((it) => !set.contains(it.id)).toList();
+    final newTotal = state.totalCount - ids.length;
+    state = state.copyWith(
+      items: remaining,
+      totalCount: newTotal < 0 ? 0 : newTotal,
+    );
   }
 
   Future<void> onAppResumed() async {
@@ -243,48 +258,104 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(homeControllerProvider);
     final ctrl = ref.read(homeControllerProvider.notifier);
+    final sel = ref.watch(selectionProvider);
+    final selCtrl = ref.read(selectionProvider.notifier);
 
-    return Scaffold(
-      backgroundColor: AppColors.lightBackground,
-      appBar: AppBar(
-        backgroundColor: AppColors.navyDeep,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('PixMind',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700)),
-            if (state.totalCount > 0 && state.filter != MediaFilter.folders)
-              Text(
-                '${state.items.length} / ${state.totalCount}',
-                style:
-                const TextStyle(color: Colors.white60, fontSize: 11),
-              ),
-          ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark
+          .copyWith(statusBarColor: Colors.transparent),
+      child: PopScope(
+        canPop: !sel.active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && sel.active) selCtrl.clear();
+        },
+        child: Scaffold(
+          backgroundColor: AppColors.lightBackground,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                sel.active
+                    ? _SelectionHeader(
+                        count: sel.count,
+                        onClose: selCtrl.clear,
+                        onSelectAll: () => selCtrl.selectAll(state.items),
+                      )
+                    : _HomeHeader(
+                        subtitle: _subtitle(state),
+                        onSearch: () => context.go(AppRoutes.search),
+                        onSecure: () => context.push(AppRoutes.secure),
+                      ),
+                if (!sel.active)
+                  _FilterChips(
+                      current: state.filter, onChanged: ctrl.setFilter),
+                const SizedBox(height: 6),
+                Expanded(
+                    child: _buildBody(context, state, ctrl, sel, selCtrl)),
+              ],
+            ),
+          ),
+          bottomNavigationBar: sel.active
+              ? _SelectionActionBar(onShare: _onShare, onDelete: _onDelete)
+              : null,
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search, color: Colors.white),
-            onPressed: () => context.go(AppRoutes.search),
-          ),
-          IconButton(
-            icon: const Icon(Icons.lock_outline, color: Colors.white),
-            onPressed: () => context.push(AppRoutes.secure),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _FilterTabs(current: state.filter, onChanged: ctrl.setFilter),
-          Expanded(child: _buildBody(context, state, ctrl)),
-        ],
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, HomeState state, HomeController ctrl) {
+  String _subtitle(HomeState state) {
+    if (state.filter == MediaFilter.folders) return 'Your albums';
+    if (state.totalCount > 0) return '${state.totalCount} items';
+    return 'Smart gallery';
+  }
+
+  // ── أفعال التحديد المتعدد ────────────────────────────────────
+  Future<void> _onShare() async {
+    final items = ref.read(selectionProvider).items;
+    if (items.isEmpty) return;
+    try {
+      final ok = await SelectionActions.share(items);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No shareable files')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Share failed: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _onDelete() async {
+    final items = ref.read(selectionProvider).items;
+    if (items.isEmpty) return;
+
+    try {
+      // حذف فعلي — أندرويد بيعرض ديالوج تأكيد النظام تلقائياً (مش محتاجين ديالوج خاص).
+      final deleted = await SelectionActions.delete(items);
+      if (deleted.isNotEmpty) {
+        ref.read(homeControllerProvider.notifier).removeByIds(deleted);
+        ref.read(selectionProvider.notifier).clear();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Deleted ${deleted.length} item(s)')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Delete failed: $e')),
+        );
+      }
+    }
+  }
+
+  Widget _buildBody(BuildContext context, HomeState state, HomeController ctrl,
+      SelectionState sel, SelectionController selCtrl) {
     if (state.filter == MediaFilter.folders) {
       return const FolderAlbumsTab();
     }
@@ -345,14 +416,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         slivers: [
           SliverGrid(
             delegate: SliverChildBuilderDelegate(
-                  (context, index) => MediaGridItem(
-                item: state.items[index],
-                onTap: () => context.push(
-                    AppRoutes.detail,  extra: {
-                  'id': state.items[index].id,
-                  'items': state.items,
-                },),
-              ),
+              (context, index) {
+                final item = state.items[index];
+                return MediaGridItem(
+                  item: item,
+                  selectionMode: sel.active,
+                  selected: sel.isSelected(item.id),
+                  onLongPress: () => selCtrl.enter(item),
+                  onTap: () {
+                    if (sel.active) {
+                      selCtrl.toggle(item);
+                    } else {
+                      context.push(AppRoutes.detail, extra: {
+                        'id': item.id,
+                        'items': state.items,
+                      });
+                    }
+                  },
+                );
+              },
               childCount: state.items.length,
             ),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -376,7 +458,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 padding: const EdgeInsets.all(16),
                 child: Center(
                   child: Text(
-                    '$AppStrings.loadAllPhotos (${state.totalCount})',
+                    '${AppStrings.loadAllPhotos} (${state.totalCount})',
                     style: const TextStyle(
                         color: AppColors.textHint, fontSize: 12),
                   ),
@@ -450,60 +532,257 @@ class _PermissionDeniedView extends StatelessWidget {
     );
   }
 }
-class _FilterTabs extends StatelessWidget {
-  final MediaFilter current;
-  final ValueChanged<MediaFilter> onChanged;
-  const _FilterTabs({required this.current, required this.onChanged});
+// ── رأس الصفحة العصري ────────────────────────────────────────
+class _HomeHeader extends StatelessWidget {
+  final String subtitle;
+  final VoidCallback onSearch;
+  final VoidCallback onSecure;
+  const _HomeHeader(
+      {required this.subtitle, required this.onSearch, required this.onSecure});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.navyDeep,
-      child: SingleChildScrollView(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 14, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('PixMind',
+                    style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5)),
+                const SizedBox(height: 2),
+                Text(subtitle,
+                    style: const TextStyle(
+                        color: AppColors.textSecondary, fontSize: 13)),
+              ],
+            ),
+          ),
+          _CircleIconBtn(icon: Icons.search_rounded, onTap: onSearch),
+          const SizedBox(width: 10),
+          _CircleIconBtn(icon: Icons.lock_outline_rounded, onTap: onSecure),
+        ],
+      ),
+    );
+  }
+}
+
+// ── رأس وضع التحديد ──────────────────────────────────────────
+class _SelectionHeader extends StatelessWidget {
+  final int count;
+  final VoidCallback onClose;
+  final VoidCallback onSelectAll;
+  const _SelectionHeader(
+      {required this.count, required this.onClose, required this.onSelectAll});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      child: Row(
+        children: [
+          _CircleIconBtn(icon: Icons.close_rounded, onTap: onClose),
+          const SizedBox(width: 14),
+          Text('$count selected',
+              style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700)),
+          const Spacer(),
+          TextButton(
+            onPressed: onSelectAll,
+            child: const Text('Select all',
+                style: TextStyle(
+                    color: AppColors.navyDeep, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CircleIconBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _CircleIconBtn({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 44,
+        height: 44,
+        child: Material(
+          color: Colors.white,
+          elevation: 1.5,
+          shadowColor: AppColors.navyDeep.withOpacity(0.2),
+          shape: CircleBorder(
+              side: BorderSide(color: AppColors.navyDeep.withOpacity(0.06))),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child:
+                Center(child: Icon(icon, color: AppColors.navyDeep, size: 22)),
+          ),
+        ),
+      );
+}
+
+// ── رقائق الفلترة (Pills) ────────────────────────────────────
+class _FilterChips extends StatelessWidget {
+  final MediaFilter current;
+  final ValueChanged<MediaFilter> onChanged;
+  const _FilterChips({required this.current, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 44,
+      child: ListView(
         scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _Tab(label:AppStrings.all,       active: current == MediaFilter.all,     onTap: () => onChanged(MediaFilter.all)),
-            _Tab(label: AppStrings.photos,        active: current == MediaFilter.images,  onTap: () => onChanged(MediaFilter.images)),
-            _Tab(label: AppStrings.videos,   active: current == MediaFilter.videos,  onTap: () => onChanged(MediaFilter.videos)),
-            _Tab(label: AppStrings.folders,  active: current == MediaFilter.folders, onTap: () => onChanged(MediaFilter.folders)),
-          ],
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          _Chip(
+              label: AppStrings.all,
+              active: current == MediaFilter.all,
+              onTap: () => onChanged(MediaFilter.all)),
+          _Chip(
+              label: AppStrings.photos,
+              active: current == MediaFilter.images,
+              onTap: () => onChanged(MediaFilter.images)),
+          _Chip(
+              label: AppStrings.videos,
+              active: current == MediaFilter.videos,
+              onTap: () => onChanged(MediaFilter.videos)),
+          _Chip(
+              label: AppStrings.folders,
+              active: current == MediaFilter.folders,
+              onTap: () => onChanged(MediaFilter.folders)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  const _Chip({required this.label, required this.active, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            color: active ? AppColors.navyDeep : Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: active
+                  ? AppColors.navyDeep
+                  : AppColors.navyDeep.withOpacity(0.10),
+            ),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                        color: AppColors.navyDeep.withOpacity(0.25),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3))
+                  ]
+                : null,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: active ? Colors.white : AppColors.textSecondary,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 13.5,
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _Tab extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  const _Tab({required this.label, required this.active, required this.onTap});
+// ── شريط أفعال التحديد المتعدد (عصري: أبيض بحواف دائرية وظل) ──
+class _SelectionActionBar extends StatelessWidget {
+  final VoidCallback onShare;
+  final VoidCallback onDelete;
+  const _SelectionActionBar({required this.onShare, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.lg, vertical: AppSizes.sm + 4),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: active ? AppColors.mintAccent : Colors.transparent,
-              width: 2,
-            ),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? Colors.white : Colors.white54,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            fontSize: 14,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.navyDeep.withOpacity(0.12),
+              blurRadius: 16,
+              offset: const Offset(0, -4)),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _BarBtn(
+                  icon: Icons.ios_share_rounded,
+                  label: 'Share',
+                  onTap: onShare),
+              _BarBtn(
+                  icon: Icons.delete_outline_rounded,
+                  label: 'Delete',
+                  onTap: onDelete,
+                  color: AppColors.errorRed),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+class _BarBtn extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+  const _BarBtn({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color = AppColors.navyDeep,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, color: color, size: 24),
+            const SizedBox(height: 4),
+            Text(label,
+                style: TextStyle(
+                    color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
 }

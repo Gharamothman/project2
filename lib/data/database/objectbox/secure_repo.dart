@@ -2,42 +2,33 @@ import 'package:objectbox/objectbox.dart';
 import '../../../objectbox.g.dart';
 import 'entities.dart';
 import 'objectbox_store.dart';
-
 class SecureRepo {
   final ObjectBoxStore _store;
   SecureRepo(this._store);
 
   Box<SecureFile> get _box => _store.secureBox;
 
-  void addFile(String assetId) {
-    // تحقق ما في مكرر
-    final exists = _box
-        .query(SecureFile_.assetId.equals(assetId))
-        .build()
-        .findFirst();
-    if (exists != null) return;
+  // حفظ SecureFile بعد ما SecureStorageService ينقل الملف
+  int save(SecureFile file) => _box.put(file);
 
-    _box.put(SecureFile(assetId: assetId, addedAt: DateTime.now()));
-  }
+  void remove(int id) => _box.remove(id);
 
-  void removeFile(String assetId) {
-    final item = _box
-        .query(SecureFile_.assetId.equals(assetId))
-        .build()
-        .findFirst();
-    if (item != null) _box.remove(item.id);
-  }
+  List<SecureFile> getAll() => _box.getAll();
 
-  List<String> getAllAssetIds() {
-    return _box.getAll().map((f) => f.assetId).toList();
-  }
+  SecureFile? getById(int id) => _box.get(id);
 
-  bool isSecure(String assetId) {
+  bool isSecured(String originalAssetId) {
     return _box
-            .query(SecureFile_.assetId.equals(assetId))
-            .build()
-            .findFirst() !=
-        null;
+        .query(SecureFile_.originalAssetId.equals(originalAssetId))
+        .build()
+        .findFirst() != null;
+  }
+
+  SecureFile? getByOriginalId(String originalAssetId) {
+    return _box
+        .query(SecureFile_.originalAssetId.equals(originalAssetId))
+        .build()
+        .findFirst();
   }
 
   int get count => _box.count();
