@@ -58,12 +58,12 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 60, height: 60,
+                width: 64, height: 64,
                 decoration: BoxDecoration(
                   color: _wasRevoked
                       ? AppColors.errorRed.withOpacity(0.1)
                       : AppColors.navyDeep.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                  shape: BoxShape.circle,
                 ),
                 child: Icon(
                   _wasRevoked ? Icons.no_photography_outlined : Icons.security_outlined,
@@ -169,8 +169,13 @@ class _PermTile extends StatelessWidget {
     padding: const EdgeInsets.all(AppSizes.md),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-      border: Border.all(color: AppColors.textHint.withOpacity(0.25)),
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: [
+        BoxShadow(
+            color: AppColors.navyDeep.withOpacity(0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4)),
+      ],
     ),
     child: Row(children: [
       Container(

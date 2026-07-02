@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/router/app_router.dart';
 import '../../../data/repositories/media_repository.dart';
+import '../../favorites/favorites_controller.dart';
 
 class FolderAlbumsState {
   final List<AlbumInfo> albums;
@@ -59,6 +60,7 @@ class FolderAlbumsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(folderAlbumsProvider);
+    final favCount = ref.watch(favoritesProvider).length;
 
     if (state.loading) {
       return const Center(
@@ -73,13 +75,7 @@ class FolderAlbumsTab extends ConsumerWidget {
       );
     }
 
-    if (state.albums.isEmpty) {
-      return const Center(
-        child: Text('No albums',
-            style: TextStyle(color: AppColors.textSecondary)),
-      );
-    }
-
+    final albums = state.albums;
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -88,16 +84,81 @@ class FolderAlbumsTab extends ConsumerWidget {
         crossAxisSpacing: 14,
         childAspectRatio: 0.82,
       ),
-      itemCount: state.albums.length,
+      // أول كرت دائماً = المفضلة، بعده ألبومات الجهاز.
+      itemCount: albums.length + 1,
       itemBuilder: (context, index) {
+        if (index == 0) {
+          return _FavoritesCard(
+            count: favCount,
+            onTap: () => context.push(AppRoutes.favorites),
+          );
+        }
+        final album = albums[index - 1];
         return _AlbumCard(
-          album: state.albums[index],
-          onTap: () => context.push(
-            AppRoutes.albumDetail,
-            extra: state.albums[index],
-          ),
+          album: album,
+          onTap: () => context.push(AppRoutes.albumDetail, extra: album),
         );
       },
+    );
+  }
+}
+
+// كرت "المفضلة" — أول كرت بالألبومات، يفتح ألبوم المفضلة.
+class _FavoritesCard extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+  const _FavoritesCard({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.navyDeep, AppColors.skyBlue],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.navyDeep.withOpacity(0.20),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: Icon(Icons.favorite_rounded,
+                    color: Colors.white, size: 42),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 2),
+            child: Text('Favorites',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary)),
+          ),
+          const SizedBox(height: 2),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text('$count items',
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.textSecondary)),
+          ),
+        ],
+      ),
     );
   }
 }

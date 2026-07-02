@@ -9,6 +9,8 @@ import '../../features/permissions/permissions_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/detail/detail_screen.dart';
 import '../../features/placeholder_screens.dart';
+import '../../features/editor/editor_screen.dart';
+import '../../features/favorites/favorites_album_screen.dart';
 import '../../data/models/media_item.dart';
 import '../../data/repositories/media_repository.dart';
 
@@ -25,6 +27,7 @@ class AppRoutes {
   static const secure       = '/secure';
   static const suggestions  = '/suggestions';
   static const video        = '/video';
+  static const favorites    = '/favorites';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -73,6 +76,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             OcrScreen(assetId: state.extra as String? ?? ''),
       ),
       GoRoute(path: AppRoutes.secure, builder: (_, __) => const SecureScreen()),
+      GoRoute(
+        path: AppRoutes.favorites,
+        builder: (_, __) => const FavoritesAlbumScreen(),
+      ),
       GoRoute(
         path: AppRoutes.video,
         builder: (_, state) =>

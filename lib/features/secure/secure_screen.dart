@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:photo_manager/photo_manager.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
-import '../../core/router/app_router.dart';
 import '../../data/database/objectbox/entities.dart';
 import '../../data/database/objectbox/secure_repo.dart';
 import '../../main.dart';
@@ -312,7 +311,7 @@ class _VaultView extends ConsumerWidget {
     final notifier = ref.read(_secureFilesProvider.notifier);
 
     return Scaffold(
-      backgroundColor: AppColors.lightBackground,
+      backgroundColor: AppColors.darkBackground,
       appBar: AppBar(
         backgroundColor: AppColors.navyDeep,
         leading: IconButton(
@@ -356,8 +355,9 @@ class _VaultView extends ConsumerWidget {
       ),
       body: asyncFiles.when(
         loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.navyDeep)),
-        error: (e, _) => Center(child: Text('$e')),
+            child: CircularProgressIndicator(color: AppColors.mintAccent)),
+        error: (e, _) => Center(
+            child: Text('$e', style: const TextStyle(color: Colors.white70))),
         data: (files) => files.isEmpty
             ? _buildEmpty(context, notifier)
             : _buildGrid(context, ref, files, notifier),
@@ -371,27 +371,30 @@ class _VaultView extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(Icons.lock_open_outlined,
-            size: 72, color: AppColors.textHint.withOpacity(0.4)),
+            size: 72, color: Colors.white.withOpacity(0.22)),
         const SizedBox(height: 20),
         const Text('No hidden files',
             style: TextStyle(fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary)),
+                color: Colors.white)),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Files you add here will be removed\nfrom your gallery permanently.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13,
-              color: AppColors.textSecondary, height: 1.5),
+              color: Colors.white.withOpacity(0.55), height: 1.5),
         ),
         const SizedBox(height: 32),
         ElevatedButton.icon(
           onPressed: () => _showPicker(context, notifier),
-          icon: const Icon(Icons.add, color: Colors.white),
+          icon: const Icon(Icons.add, color: AppColors.navyDeep),
           label: const Text('Add Files',
-              style: TextStyle(color: Colors.white)),
+              style: TextStyle(
+                  color: AppColors.navyDeep, fontWeight: FontWeight.w700)),
           style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.navyDeep),
+              backgroundColor: AppColors.mintAccent,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14))),
         ),
       ],
     ),
@@ -404,60 +407,58 @@ class _VaultView extends ConsumerWidget {
       _SecureNotifier notifier,
       ) {
     return GridView.builder(
-      padding: const EdgeInsets.all(AppSizes.gridSpacing),
+      padding: const EdgeInsets.all(10),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        mainAxisSpacing: AppSizes.gridSpacing,
-        crossAxisSpacing: AppSizes.gridSpacing,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
       ),
       itemCount: files.length,
       itemBuilder: (context, i) {
         final file = files[i];
         return GestureDetector(
-          // فتح الملف في detail screen
           onTap: () => _openFile(context, file, files),
-          // long press = خيارات
           onLongPress: () => _showOptions(context, file, notifier),
-          child: Stack(fit: StackFit.expand, children: [
-            // ── الصورة المصغرة ──────────────────────
-            // نستخدم الـ thumbnail الفيزيائي اللي ولّدناه
-            // مش photo_manager لأن الصورة اتحذفت منه
-            file.thumbnailPath != null
-                ? Image.file(
-              File(file.thumbnailPath!),
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _filePlaceholder(file),
-            )
-                : _filePlaceholder(file),
-
-            // ── شارة lock ────────────────────────────
-            Positioned(
-              top: 4, left: 4,
-              child: Container(
-                width: 18, height: 18,
-                decoration: BoxDecoration(
-                  color: AppColors.navyDeep.withOpacity(0.8),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.lock_rounded,
-                    color: Colors.white, size: 10),
-              ),
-            ),
-
-            // ── شارة فيديو ────────────────────────────
-            if (file.isVideo)
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Stack(fit: StackFit.expand, children: [
+              // الـ thumbnail الفيزيائي (الصورة اتحذفت من photo_manager)
+              file.thumbnailPath != null
+                  ? Image.file(
+                      File(file.thumbnailPath!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _filePlaceholder(file),
+                    )
+                  : _filePlaceholder(file),
               Positioned(
-                bottom: 5, right: 5,
+                top: 5,
+                left: 5,
                 child: Container(
-                  padding: const EdgeInsets.all(3),
+                  width: 20,
+                  height: 20,
                   decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(4)),
-                  child: const Icon(Icons.play_arrow_rounded,
-                      color: Colors.white, size: 13),
+                    color: AppColors.navyDeep.withOpacity(0.85),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.lock_rounded,
+                      color: AppColors.mintAccent, size: 11),
                 ),
               ),
-          ]),
+              if (file.isVideo)
+                Positioned(
+                  bottom: 5,
+                  right: 5,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(4)),
+                    child: const Icon(Icons.play_arrow_rounded,
+                        color: Colors.white, size: 13),
+                  ),
+                ),
+            ]),
+          ),
         );
       },
     );

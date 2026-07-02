@@ -137,17 +137,6 @@ class SuggestionsScreen extends StatelessWidget {
       );
 }
 
-class EditingScreen extends StatelessWidget {
-  final String assetId;
-  const EditingScreen({super.key, required this.assetId});
-  @override
-  Widget build(BuildContext context) => const _ComingSoon(
-        title: 'Edit',
-        icon: Icons.tune_rounded,
-        showBack: true,
-      );
-}
-
 class OcrScreen extends StatelessWidget {
   final String assetId;
   const OcrScreen({super.key, required this.assetId});

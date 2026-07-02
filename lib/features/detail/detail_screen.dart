@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import 'package:video_player/video_player.dart';
@@ -8,9 +9,9 @@ import 'package:chewie/chewie.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/router/app_router.dart';
-import '../../data/database/objectbox/secure_repo.dart';
-import '../../main.dart';
 import '../../data/models/media_item.dart';
+import '../selection/selection_actions.dart';
+import '../favorites/favorites_controller.dart';
 
 // ═══════════════════════════════════════════════════════════════
 // DetailScreen
@@ -25,7 +26,7 @@ import '../../data/models/media_item.dart';
 //   - نبدأ على الـ index تبع الصورة المضغوطة
 //   - لما تتغير الصفحة نوقف الفيديو القديم ونهيئ الجديد
 // ═══════════════════════════════════════════════════════════════
-class DetailScreen extends StatefulWidget {
+class DetailScreen extends ConsumerStatefulWidget {
   final String assetId;
   final List<MediaItem> allItems; // القائمة الكاملة للسوايب
 
@@ -36,13 +37,14 @@ class DetailScreen extends StatefulWidget {
   });
 
   @override
-  State<DetailScreen> createState() => _DetailScreenState();
+  ConsumerState<DetailScreen> createState() => _DetailScreenState();
 }
 
-class _DetailScreenState extends State<DetailScreen> {
+class _DetailScreenState extends ConsumerState<DetailScreen> {
   late PageController _pageCtrl;
   late int _currentIndex;
   bool _uiVisible = true;
+  bool _isZoomed = false;
 
   // نخزن VideoController لكل فيديو تم تهيئته
   // Key = index في القائمة
@@ -147,8 +149,20 @@ class _DetailScreenState extends State<DetailScreen> {
 
   MediaItem get _current => widget.allItems[_currentIndex];
 
+  Future<void> _shareCurrent() async {
+    await SelectionActions.share([_current]);
+  }
+
+  Future<void> _deleteCurrent() async {
+    final deleted = await SelectionActions.delete([_current]);
+    if (deleted.isNotEmpty && mounted) context.pop();
+  }
+
+  void _editCurrent() => context.push(AppRoutes.editing, extra: _current.id);
+
   @override
   Widget build(BuildContext context) {
+    final isFav = ref.watch(favoritesProvider).contains(_current.id);
     return Scaffold(
       backgroundColor: Colors.black,
       extendBodyBehindAppBar: true,
@@ -176,6 +190,15 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Favorite',
+            icon: Icon(
+              isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              color: isFav ? AppColors.errorRed : Colors.white,
+            ),
+            onPressed: () =>
+                ref.read(favoritesProvider.notifier).toggle(_current.id),
+          ),
+          IconButton(
             icon: const Icon(Icons.more_vert, color: Colors.white),
             onPressed: _showOptions,
           ),
@@ -185,6 +208,10 @@ class _DetailScreenState extends State<DetailScreen> {
       body: PageView.builder(
         controller: _pageCtrl,
         onPageChanged: _onPageChanged,
+        // وقت ما تكون الصورة مكبّرة نوقف تبديل الصفحات حتى السحب يحرّك الصورة.
+        physics: _isZoomed
+            ? const NeverScrollableScrollPhysics()
+            : const PageScrollPhysics(),
         itemCount: widget.allItems.length,
         itemBuilder: (context, index) {
           final item = widget.allItems[index];
@@ -195,11 +222,22 @@ class _DetailScreenState extends State<DetailScreen> {
             isActive: index == _currentIndex,
             onTap: _toggleUI,
           )
-              : _ImagePage(item: item, onTap: _toggleUI);
+              : _ImagePage(
+                  item: item,
+                  onTap: _toggleUI,
+                  onZoomChanged: (z) {
+                    if (z != _isZoomed) setState(() => _isZoomed = z);
+                  },
+                );
         },
       ),
       bottomNavigationBar: _uiVisible
-          ? _BottomToolbar(item: _current)
+          ? _BottomToolbar(
+              item: _current,
+              onEdit: _editCurrent,
+              onShare: _shareCurrent,
+              onDelete: _deleteCurrent,
+            )
           : null,
     );
   }
@@ -218,36 +256,100 @@ class _DetailScreenState extends State<DetailScreen> {
 // ─────────────────────────────────────────
 // صفحة صورة واحدة
 // ─────────────────────────────────────────
-class _ImagePage extends StatelessWidget {
+class _ImagePage extends StatefulWidget {
   final MediaItem item;
   final VoidCallback onTap;
-  const _ImagePage({required this.item, required this.onTap});
+  final ValueChanged<bool>? onZoomChanged;
+  const _ImagePage(
+      {required this.item, required this.onTap, this.onZoomChanged});
+
+  @override
+  State<_ImagePage> createState() => _ImagePageState();
+}
+
+class _ImagePageState extends State<_ImagePage>
+    with SingleTickerProviderStateMixin {
+  final TransformationController _tc = TransformationController();
+  late final AnimationController _animCtrl;
+  Animation<Matrix4>? _anim;
+  TapDownDetails? _doubleTapDetails;
+  bool _lastZoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _animCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    )..addListener(() {
+        if (_anim != null) _tc.value = _anim!.value;
+      });
+    _tc.addListener(_onTransform);
+  }
+
+  // نبلّغ الأب لمّا تتغيّر حالة التكبير (عشان يوقف/يرجّع تبديل الصفحات).
+  void _onTransform() {
+    final zoomed = _tc.value.getMaxScaleOnAxis() > 1.05;
+    if (zoomed != _lastZoomed) {
+      _lastZoomed = zoomed;
+      widget.onZoomChanged?.call(zoomed);
+    }
+  }
+
+  @override
+  void dispose() {
+    _tc.removeListener(_onTransform);
+    _animCtrl.dispose();
+    _tc.dispose();
+    super.dispose();
+  }
+
+  // دبل-تاب: يكبّر نحو نقطة اللمس أو يرجّع للوضع الطبيعي — بحركة سلسة.
+  void _handleDoubleTap() {
+    final bool isZoomed = _tc.value.getMaxScaleOnAxis() > 1.05;
+    final Matrix4 end;
+    if (isZoomed) {
+      end = Matrix4.identity();
+    } else {
+      const double scale = 2.8;
+      final Offset pos = _doubleTapDetails?.localPosition ?? Offset.zero;
+      end = Matrix4.identity()
+        ..translate(-pos.dx * (scale - 1), -pos.dy * (scale - 1))
+        ..scale(scale);
+    }
+    _anim = Matrix4Tween(begin: _tc.value, end: end).animate(
+      CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutCubic),
+    );
+    _animCtrl.forward(from: 0);
+  }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: widget.onTap,
+      onDoubleTapDown: (d) => _doubleTapDetails = d,
+      onDoubleTap: _handleDoubleTap,
       child: Center(
         child: InteractiveViewer(
-          minScale: 0.5,
-          maxScale: 5.0,
-          // حتى لو مكبرة يقدر يحركها
-          boundaryMargin: const EdgeInsets.all(double.infinity),
+          transformationController: _tc,
+          minScale: 1.0,
+          maxScale: 6.0,
+          // هامش يسمح بالتحريك المريح لكل أجزاء الصورة المكبّرة.
+          boundaryMargin: const EdgeInsets.all(64),
           child: Image(
             image: AssetEntityImageProvider(
-              item.asset,
+              widget.item.asset,
               isOriginal: true, // جودة كاملة في التفاصيل
             ),
             fit: BoxFit.contain,
             loadingBuilder: (_, child, progress) {
               if (progress == null) return child;
-              // أثناء التحميل: thumbnail + progress indicator
               return Stack(
                 alignment: Alignment.center,
                 children: [
                   Image(
                     image: AssetEntityImageProvider(
-                      item.asset,
+                      widget.item.asset,
                       isOriginal: false,
                       thumbnailSize: const ThumbnailSize.square(600),
                     ),
@@ -256,7 +358,7 @@ class _ImagePage extends StatelessWidget {
                   CircularProgressIndicator(
                     value: progress.expectedTotalBytes != null
                         ? progress.cumulativeBytesLoaded /
-                        progress.expectedTotalBytes!
+                            progress.expectedTotalBytes!
                         : null,
                     color: AppColors.mintAccent,
                     strokeWidth: 2,
@@ -329,22 +431,40 @@ class _VideoState {
 // ─────────────────────────────────────────
 class _BottomToolbar extends StatelessWidget {
   final MediaItem item;
-  const _BottomToolbar({required this.item});
+  final VoidCallback onEdit;
+  final VoidCallback onShare;
+  final VoidCallback onDelete;
+  const _BottomToolbar({
+    required this.item,
+    required this.onEdit,
+    required this.onShare,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.black.withOpacity(0.7),
-      padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).padding.bottom + 8, top: 8),
+      padding: EdgeInsets.fromLTRB(
+          16, 10, 16, MediaQuery.of(context).padding.bottom + 12),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Colors.black87],
+        ),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _Btn(icon: Icons.edit_outlined,       label: 'Edit',   onTap: () {}),
-          _Btn(icon: Icons.share_outlined,       label: 'Share',  onTap: () {}),
-          // _SecureBtn(item: item),
-          _Btn(icon: Icons.delete_outline,       label: 'Delete',
-              onTap: () {}, color: AppColors.errorRed),
+          // التعديل للصور فقط
+          if (!item.isVideo)
+            _Btn(icon: Icons.tune_rounded, label: 'Edit', onTap: onEdit),
+          _Btn(icon: Icons.ios_share_rounded, label: 'Share', onTap: onShare),
+          _Btn(
+              icon: Icons.delete_outline_rounded,
+              label: 'Delete',
+              onTap: onDelete,
+              color: AppColors.errorRed),
         ],
       ),
     );
@@ -352,21 +472,31 @@ class _BottomToolbar extends StatelessWidget {
 }
 
 class _Btn extends StatelessWidget {
-  final IconData icon; final String label;
-  final VoidCallback onTap; final Color color;
-  const _Btn({required this.icon, required this.label,
-    required this.onTap, this.color = Colors.white});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+  const _Btn(
+      {required this.icon,
+      required this.label,
+      required this.onTap,
+      this.color = Colors.white});
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-      onTap: onTap,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, color: color, size: 24),
-        const SizedBox(height: 4),
-        Text(label,
-            style: TextStyle(color: color, fontSize: 11,
-                fontWeight: FontWeight.w500)),
-      ]));
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, color: color, size: 25),
+            const SizedBox(height: 5),
+            Text(label,
+                style: TextStyle(
+                    color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
 }
 
 // ─────────────────────────────────────────
