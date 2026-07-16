@@ -25,7 +25,7 @@ class HomeState {
   final bool loadingMore;
   final bool hasMore;
   final String? error;
- final PermissionState? permissionStatus;
+  final PermissionState? permissionStatus;
 
   final MediaFilter filter;
   final int currentPage;
@@ -277,15 +277,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               children: [
                 sel.active
                     ? _SelectionHeader(
-                        count: sel.count,
-                        onClose: selCtrl.clear,
-                        onSelectAll: () => selCtrl.selectAll(state.items),
-                      )
+                  count: sel.count,
+                  onClose: selCtrl.clear,
+                  onSelectAll: () => selCtrl.selectAll(state.items),
+                )
                     : _HomeHeader(
-                        subtitle: _subtitle(state),
-                        onSearch: () => context.go(AppRoutes.search),
-                        onSecure: () => context.push(AppRoutes.secure),
-                      ),
+                  subtitle: _subtitle(state),
+                  onSearch: () => context.go(AppRoutes.search),
+                  onSecure: () => context.push(AppRoutes.secure),
+                ),
                 if (!sel.active)
                   _FilterChips(
                       current: state.filter, onChanged: ctrl.setFilter),
@@ -416,7 +416,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         slivers: [
           SliverGrid(
             delegate: SliverChildBuilderDelegate(
-              (context, index) {
+                  (context, index) {
                 final item = state.items[index];
                 return MediaGridItem(
                   item: item,
@@ -501,7 +501,7 @@ class _PermissionDeniedView extends StatelessWidget {
                     color: AppColors.textPrimary)),
             const SizedBox(height: 12),
             const Text(
-            AppStrings.permDeniedBody,
+              AppStrings.permDeniedBody,
               textAlign: TextAlign.center,
               style:
               TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.6),
@@ -614,22 +614,22 @@ class _CircleIconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 44,
-        height: 44,
-        child: Material(
-          color: Colors.white,
-          elevation: 1.5,
-          shadowColor: AppColors.navyDeep.withOpacity(0.2),
-          shape: CircleBorder(
-              side: BorderSide(color: AppColors.navyDeep.withOpacity(0.06))),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child:
-                Center(child: Icon(icon, color: AppColors.navyDeep, size: 22)),
-          ),
-        ),
-      );
+    width: 44,
+    height: 44,
+    child: Material(
+      color: Colors.white,
+      elevation: 1.5,
+      shadowColor: AppColors.navyDeep.withOpacity(0.2),
+      shape: CircleBorder(
+          side: BorderSide(color: AppColors.navyDeep.withOpacity(0.06))),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child:
+        Center(child: Icon(icon, color: AppColors.navyDeep, size: 22)),
+      ),
+    ),
+  );
 }
 
 // ── رقائق الفلترة (Pills) ────────────────────────────────────
@@ -694,11 +694,11 @@ class _Chip extends StatelessWidget {
             ),
             boxShadow: active
                 ? [
-                    BoxShadow(
-                        color: AppColors.navyDeep.withOpacity(0.25),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3))
-                  ]
+              BoxShadow(
+                  color: AppColors.navyDeep.withOpacity(0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3))
+            ]
                 : null,
           ),
           child: Text(
@@ -772,17 +772,17 @@ class _BarBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 4),
-            Text(label,
-                style: TextStyle(
-                    color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
-          ]),
-        ),
-      );
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: color, size: 24),
+        const SizedBox(height: 4),
+        Text(label,
+            style: TextStyle(
+                color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
+      ]),
+    ),
+  );
 }
