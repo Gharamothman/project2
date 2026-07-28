@@ -13,6 +13,8 @@ import 'widgets/media_grid_item.dart';
 import 'widgets/folder_albums_tab.dart';
 import '../selection/selection_controller.dart';
 import '../selection/selection_actions.dart';
+import '../../core/providers/gallery_refresh_provider.dart';
+import '../albums/indexing_providers.dart';
 enum MediaFilter {
   all,
   images,
@@ -261,6 +263,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final sel = ref.watch(selectionProvider);
     final selCtrl = ref.read(selectionProvider.notifier);
 
+    // أول ما تتوفّر الأذونات وتُحمّل الصور، منبلّش الفهرسة
+    // تلقائيًا بالخلفية — المستخدم ما لازم يضغط أي زر.
+    if (state.hasPermission && state.items.isNotEmpty) {
+      ref.read(autoIndexStarterProvider).startOnce();
+    }
+
+    // أي عملية غيّرت المعرض (استعادة من السكيور، نقل/نسخ لمجلد،
+    // حفظ صورة معدّلة...) بترفع هذا العلم — ومنعيد التحميل هون
+    // بمكان واحد بدل ما نكرّر المنطق بكل شاشة.
+    ref.listen<bool>(galleryNeedsRefreshProvider, (_, needsRefresh) {
+      if (!needsRefresh) return;
+      Future(() {
+        if (!mounted) return;
+        ref.read(galleryNeedsRefreshProvider.notifier).state = false;
+        ctrl.loadFirstPage();
+        ref.read(folderAlbumsProvider.notifier).load();
+      });
+    });
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark
           .copyWith(statusBarColor: Colors.transparent),
@@ -296,7 +317,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
           bottomNavigationBar: sel.active
-              ? _SelectionActionBar(onShare: _onShare, onDelete: _onDelete)
+              ? _SelectionActionBar(
+                  onShare: _onShare,
+                  onDelete: _onDelete,
+                  onCollage: _onCollage,
+                )
               : null,
         ),
       ),
@@ -329,6 +354,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
   }
 
+  // كولاج: بدها صورتين على الأقل (الفيديو ما بينحط بالكولاج)
+  void _onCollage() {
+    final items = ref.read(selectionProvider).items;
+    final photos = items.where((e) => !e.isVideo).map((e) => e.asset).toList();
+    if (photos.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select at least 2 photos for a collage')),
+      );
+      return;
+    }
+    ref.read(selectionProvider.notifier).clear();
+    context.push(AppRoutes.collage, extra: photos);
+  }
+
   Future<void> _onDelete() async {
     final items = ref.read(selectionProvider).items;
     if (items.isEmpty) return;
@@ -339,6 +378,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       if (deleted.isNotEmpty) {
         ref.read(homeControllerProvider.notifier).removeByIds(deleted);
         ref.read(selectionProvider.notifier).clear();
+        // الألبومات كمان لازم تتحدّث وإلا بتضل تعرض الصور المحذوفة
+        ref.read(folderAlbumsProvider.notifier).load();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Deleted ${deleted.length} item(s)')),
@@ -427,9 +468,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     if (sel.active) {
                       selCtrl.toggle(item);
                     } else {
-                      context.push(AppRoutes.detail, extra: {
+                      context.push<String>(AppRoutes.detail, extra: {
                         'id': item.id,
                         'items': state.items,
+                      }).then((removedId) {
+                        // انحذفت/انتقلت للسكيور أو لمجلد تاني من شاشة العرض
+                        if (removedId == null || !mounted) return;
+                        ctrl.removeByIds([removedId]);
+                        ref.read(folderAlbumsProvider.notifier).load();
                       });
                     }
                   },
@@ -719,7 +765,12 @@ class _Chip extends StatelessWidget {
 class _SelectionActionBar extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback onDelete;
-  const _SelectionActionBar({required this.onShare, required this.onDelete});
+  final VoidCallback onCollage;
+  const _SelectionActionBar({
+    required this.onShare,
+    required this.onDelete,
+    required this.onCollage,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -745,6 +796,10 @@ class _SelectionActionBar extends StatelessWidget {
                   icon: Icons.ios_share_rounded,
                   label: 'Share',
                   onTap: onShare),
+              _BarBtn(
+                  icon: Icons.grid_view_rounded,
+                  label: 'Collage',
+                  onTap: onCollage),
               _BarBtn(
                   icon: Icons.delete_outline_rounded,
                   label: 'Delete',

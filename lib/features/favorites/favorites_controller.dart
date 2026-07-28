@@ -20,6 +20,19 @@ class FavoritesController extends StateNotifier<Set<String>> {
   Future<void> toggle(String id) async {
     final next = Set<String>.from(state);
     if (!next.remove(id)) next.add(id);
+    await _persist(next);
+  }
+
+  /// يشيل صور ما عادت موجودة على الجهاز (انحذفت أو انتقلت للمجلد الآمن).
+  /// بدونها كان العدّاد يضل يحسب صور مش موجودة.
+  Future<void> removeMissing(Set<String> missingIds) async {
+    if (missingIds.isEmpty) return;
+    final next = Set<String>.from(state)..removeAll(missingIds);
+    if (next.length == state.length) return;
+    await _persist(next);
+  }
+
+  Future<void> _persist(Set<String> next) async {
     state = next;
     final p = await SharedPreferences.getInstance();
     await p.setStringList(_key, next.toList());

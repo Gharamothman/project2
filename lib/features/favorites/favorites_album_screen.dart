@@ -30,12 +30,23 @@ class _FavoritesAlbumScreenState extends ConsumerState<FavoritesAlbumScreen> {
   }
 
   Future<void> _resolve(Set<String> ids) async {
+    // أي صورة ما عاد إلها وجود على الجهاز (انحذفت أو راحت للمجلد الآمن)
+    // منشيلها من المفضلة، وإلا بيضل العدّاد يحسبها.
+    final missing = <String>{};
     for (final id in ids) {
       if (_cache.containsKey(id)) continue;
       final asset = await AssetEntity.fromId(id);
-      if (asset != null) _cache[id] = MediaItem.fromAsset(asset);
+      if (asset != null) {
+        _cache[id] = MediaItem.fromAsset(asset);
+      } else {
+        missing.add(id);
+      }
     }
-    if (mounted) setState(() => _loading = false);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (missing.isNotEmpty) {
+      await ref.read(favoritesProvider.notifier).removeMissing(missing);
+    }
   }
 
   @override
@@ -43,7 +54,11 @@ class _FavoritesAlbumScreenState extends ConsumerState<FavoritesAlbumScreen> {
     // إذا تغيّرت المفضلة (أُضيف عنصر) نحلّه؛ والإزالة بتنعكس بالفلترة تحت.
     ref.listen<Set<String>>(favoritesProvider, (_, next) => _resolve(next));
     final favs = ref.watch(favoritesProvider);
-    final items = favs.where(_cache.containsKey).map((e) => _cache[e]!).toList();
+    // آخر صورة أضيفت للمفضلة تظهر أول واحدة (نعكس ترتيب الإضافة)
+    final items = favs.toList().reversed
+        .where(_cache.containsKey)
+        .map((e) => _cache[e]!)
+        .toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark
@@ -102,10 +117,17 @@ class _FavoritesAlbumScreenState extends ConsumerState<FavoritesAlbumScreen> {
                               final item = items[i];
                               return MediaGridItem(
                                 item: item,
-                                onTap: () => context.push(
+                                onTap: () => context.push<String>(
                                   AppRoutes.detail,
                                   extra: {'id': item.id, 'items': items},
-                                ),
+                                ).then((removedId) {
+                                  // انحذفت/انتقلت للسكيور — بطّل مفضّلة فوراً
+                                  if (removedId != null) {
+                                    ref
+                                        .read(favoritesProvider.notifier)
+                                        .toggle(removedId);
+                                  }
+                                }),
                               );
                             },
                           ),

@@ -66,7 +66,7 @@
     },
     {
       "id": "3:6843951167299019905",
-      "lastPropertyId": "10:8851362538303239846",
+      "lastPropertyId": "15:2018767928667136425",
       "name": "MediaAnalysis",
       "properties": [
         {
@@ -123,6 +123,33 @@
           "id": "10:8851362538303239846",
           "name": "isAnalyzed",
           "type": 1
+        },
+        {
+          "id": "11:8134185494525847203",
+          "name": "phash",
+          "indexId": "7:1798053324955907866",
+          "type": 6,
+          "flags": 8
+        },
+        {
+          "id": "12:540472471285427869",
+          "name": "dominantColor",
+          "type": 6
+        },
+        {
+          "id": "13:2737884168664905920",
+          "name": "qualityScore",
+          "type": 8
+        },
+        {
+          "id": "14:321789720558462234",
+          "name": "sharpness",
+          "type": 8
+        },
+        {
+          "id": "15:2018767928667136425",
+          "name": "brightness",
+          "type": 8
         }
       ],
       "relations": []
@@ -246,10 +273,71 @@
         }
       ],
       "relations": []
+    },
+    {
+      "id": "7:970067552786728860",
+      "lastPropertyId": "4:3884161860574141544",
+      "name": "CustomAlbum",
+      "properties": [
+        {
+          "id": "1:8670319096200488256",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:8090477834461704185",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "3:2647757585281237871",
+          "name": "coverAssetId",
+          "type": 9
+        },
+        {
+          "id": "4:3884161860574141544",
+          "name": "createdAt",
+          "type": 10
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "8:4630307715744011095",
+      "lastPropertyId": "4:5416714441103664826",
+      "name": "CustomAlbumItem",
+      "properties": [
+        {
+          "id": "1:6023084249975967573",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:6206161109215877906",
+          "name": "assetId",
+          "type": 9
+        },
+        {
+          "id": "3:8457904626303445084",
+          "name": "addedAt",
+          "type": 10
+        },
+        {
+          "id": "4:5416714441103664826",
+          "name": "albumId",
+          "indexId": "6:2755985372600004099",
+          "type": 11,
+          "flags": 520,
+          "relationTarget": "CustomAlbum"
+        }
+      ],
+      "relations": []
     }
   ],
-  "lastEntityId": "6:9000331004368135959",
-  "lastIndexId": "5:6611171340407742716",
+  "lastEntityId": "8:4630307715744011095",
+  "lastIndexId": "7:1798053324955907866",
   "lastRelationId": "0:0",
   "lastSequenceId": "0:0",
   "modelVersion": 5,

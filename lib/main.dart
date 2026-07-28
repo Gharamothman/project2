@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 import 'data/database/objectbox/objectbox_store.dart';
+import 'services/secure_storage_service.dart';
 
 
 final objectBoxProvider = Provider<ObjectBoxStore>((ref) {
@@ -24,6 +25,9 @@ void main() async {
     ),
   );
   final obStore = await ObjectBoxStore.create();
+
+  // لازم قبل أي استخدام للمجلد الآمن: ينشئ مجلد secure/ وملف .nomedia
+  await SecureStorageService.instance.init();
 
   runApp(
       ProviderScope(

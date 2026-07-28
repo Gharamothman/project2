@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_manager/photo_manager.dart';
@@ -66,59 +65,70 @@ class SecureStorageService {
   }
 
   // ─────────────────────────────────────────
-  // addAsset — نقل صورة/فيديو للمجلد السري
-  //
-  // يرجع: SecureFile جاهز للحفظ في ObjectBox
-  //        أو null إذا فشلت العملية
+  // addAsset — نقل صورة/فيديو واحدة للمجلد السري
   // ─────────────────────────────────────────
   Future<SecureFile?> addAsset(AssetEntity asset) async {
+    final results = await addAssets([asset]);
+    return results.isEmpty ? null : results.first;
+  }
+
+  // ─────────────────────────────────────────
+  // addAssets — نقل عدة صور/فيديوهات دفعة وحدة
+  //
+  // نسخ + thumbnail لكل عنصر أولاً، وبعدين حذف الكل
+  // من المعرض بطلب واحد (deleteWithIds دفعة وحدة).
+  // هيك أندرويد يطلع ديالوج تأكيد واحد بس مش ديالوج
+  // لكل صورة — قبل كنا نحذف كل عنصر لحاله جوا اللوب
+  // وهذا كان يسبب توقف/تجاهل العناصر اللي بعد أول ديالوج.
+  // ─────────────────────────────────────────
+  Future<List<SecureFile>> addAssets(List<AssetEntity> assets) async {
     assert(_secureDir != null, 'Call init() first');
 
-    try {
-      // 1. جلب الملف الأصلي
-      final originFile = await asset.originFile;
-      if (originFile == null) return null;
+    final results = <SecureFile>[];
+    final idsToDelete = <String>[];
 
-      // 2. نختار اسم فريد للملف في المجلد السري
-      //    نستخدم timestamp + اسم أصلي
-      final ext = p.extension(originFile.path);
-      final safeName =
-          '${DateTime.now().millisecondsSinceEpoch}_${asset.id}$ext';
-      final destPath = p.join(_secureDir!.path, safeName);
+    for (final asset in assets) {
+      try {
+        final originFile = await asset.originFile;
+        if (originFile == null) continue;
 
-      // 3. ننسخ الملف للمجلد السري
-      await originFile.copy(destPath);
+        final ext = p.extension(originFile.path);
+        final safeName =
+            '${DateTime.now().microsecondsSinceEpoch}_${asset.id}$ext';
+        final destPath = p.join(_secureDir!.path, safeName);
 
-      // 4. نولّد thumbnail مصغر (200x200) للعرض في الـ grid
-      //    بدون thumbnail رح يكون بطيء جداً لأنه سيحاول
-      //    يقرأ الملف الكبير كل مرة
-      String? thumbPath;
-      if (asset.type == AssetType.image) {
-        thumbPath = await _generateThumbnail(destPath, asset.id);
-      } else if (asset.type == AssetType.video) {
-        // للفيديو نجلب أول frame من photo_manager
-        thumbPath = await _generateVideoThumbnail(asset);
+        await originFile.copy(destPath);
+
+        String? thumbPath;
+        if (asset.type == AssetType.image) {
+          thumbPath = await _generateThumbnail(destPath, asset.id);
+        } else if (asset.type == AssetType.video) {
+          thumbPath = await _generateVideoThumbnail(asset);
+        }
+
+        results.add(SecureFile(
+          originalAssetId: asset.id,
+          securePath: destPath,
+          originalName: asset.title ?? safeName,
+          mimeType: asset.type == AssetType.video ? 'video' : 'image',
+          thumbnailPath: thumbPath,
+          width: asset.width,
+          height: asset.height,
+          duration: asset.videoDuration.inSeconds,
+          addedAt: DateTime.now(),
+        ));
+        idsToDelete.add(asset.id);
+      } catch (_) {
+        // نتجاهل هذا العنصر ونكمل الباقي
       }
-
-      // 5. نحذف الأصل من الجهاز
-      //    هاد هو الخطوة اللي تخلي الصورة تختفي من المعرض
-      await PhotoManager.editor.deleteWithIds([asset.id]);
-
-      // 6. نرجع SecureFile جاهز للحفظ في ObjectBox
-      return SecureFile(
-        originalAssetId: asset.id,
-        securePath: destPath,
-        originalName: asset.title ?? safeName,
-        mimeType: asset.type == AssetType.video ? 'video' : 'image',
-        thumbnailPath: thumbPath,
-        width: asset.width,
-        height: asset.height,
-        duration: asset.videoDuration.inSeconds,
-        addedAt: DateTime.now(),
-      );
-    } catch (e) {
-      return null;
     }
+
+    if (idsToDelete.isNotEmpty) {
+      // حذف دفعة وحدة — ديالوج تأكيد واحد من أندرويد بدل واحد لكل صورة
+      await PhotoManager.editor.deleteWithIds(idsToDelete);
+    }
+
+    return results;
   }
 
   // ─────────────────────────────────────────
@@ -131,18 +141,18 @@ class SecureStorageService {
       final sourceFile = File(secureFile.securePath);
       if (!await sourceFile.exists()) return false;
 
-      // نحدد مجلد الوجهة حسب نوع الملف
-      final ext = p.extension(secureFile.securePath);
-      final destFileName =
-          '${DateTime.now().millisecondsSinceEpoch}$ext';
-
-      // نحفظ في DCIM/PixMind/ عشان يظهر في المعرض
-      final result = await PhotoManager.editor.saveImageWithPath(
-        secureFile.securePath,
-        title: secureFile.originalName,
-      );
-
-      if (result == null) return false;
+      // فيديو وصورة تحتاج دالة حفظ مختلفة في photo_manager
+      // (saveImageWithPath تفشل مع ملفات الفيديو)
+      // الدالتان ترميان استثناء عند الفشل بدل إرجاع null، فالـ catch بالأسفل يغطي الفشل
+      secureFile.mimeType == 'video'
+          ? await PhotoManager.editor.saveVideo(
+              sourceFile,
+              title: secureFile.originalName,
+            )
+          : await PhotoManager.editor.saveImageWithPath(
+              secureFile.securePath,
+              title: secureFile.originalName,
+            );
 
       // نحذف من المجلد السري
       await _deleteSecureFile(secureFile);

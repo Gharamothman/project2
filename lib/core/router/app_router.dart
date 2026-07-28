@@ -11,6 +11,13 @@ import '../../features/detail/detail_screen.dart';
 import '../../features/placeholder_screens.dart';
 import '../../features/editor/editor_screen.dart';
 import '../../features/favorites/favorites_album_screen.dart';
+import '../../features/collage/collage_screen.dart';
+import '../../features/search/search_screen.dart';
+import '../../features/albums/smart_albums_screen.dart';
+import '../../features/albums/duplicates_screen.dart';
+import '../../features/albums/people_screen.dart';
+import '../../features/suggestions/suggestions_screen.dart';
+import 'package:photo_manager/photo_manager.dart';
 import '../../data/models/media_item.dart';
 import '../../data/repositories/media_repository.dart';
 
@@ -28,6 +35,10 @@ class AppRoutes {
   static const suggestions  = '/suggestions';
   static const video        = '/video';
   static const favorites    = '/favorites';
+  static const collage      = '/collage';
+  static const duplicates   = '/duplicates';
+  static const people       = '/people';
+  static const personAlbum  = '/person-album';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -45,7 +56,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(path: AppRoutes.home,        builder: (_, __) => const HomeScreen()),
           GoRoute(path: AppRoutes.search,      builder: (_, __) => const SearchScreen()),
-          GoRoute(path: AppRoutes.albums,      builder: (_, __) => const AlbumsScreen()),
+          GoRoute(path: AppRoutes.albums,      builder: (_, __) => const SmartAlbumsScreen()),
           GoRoute(path: AppRoutes.suggestions, builder: (_, __) => const SuggestionsScreen()),
         ],
       ),
@@ -79,6 +90,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.favorites,
         builder: (_, __) => const FavoritesAlbumScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.collage,
+        builder: (_, state) =>
+            CollageScreen(assets: state.extra as List<AssetEntity>),
+      ),
+      GoRoute(
+        path: AppRoutes.duplicates,
+        builder: (_, __) => const DuplicatesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.people,
+        builder: (_, __) => const PeopleScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.personAlbum,
+        builder: (_, state) =>
+            PersonAlbumScreen(name: state.extra as String? ?? 'Person'),
       ),
       GoRoute(
         path: AppRoutes.video,

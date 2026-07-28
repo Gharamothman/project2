@@ -10,8 +10,13 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/router/app_router.dart';
 import '../../data/models/media_item.dart';
+import '../../services/secure_storage_service.dart';
+import '../../services/album_service.dart';
+import '../../core/providers/gallery_refresh_provider.dart';
 import '../selection/selection_actions.dart';
 import '../favorites/favorites_controller.dart';
+import '../secure/secure_screen.dart';
+import '../albums/album_picker_sheet.dart';
 
 // ═══════════════════════════════════════════════════════════════
 // DetailScreen
@@ -154,11 +159,155 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
   }
 
   Future<void> _deleteCurrent() async {
+    final id = _current.id;
     final deleted = await SelectionActions.delete([_current]);
-    if (deleted.isNotEmpty && mounted) context.pop();
+    if (deleted.isNotEmpty && mounted) context.pop(id);
   }
 
   void _editCurrent() => context.push(AppRoutes.editing, extra: _current.id);
+  void _extractText() => context.push(AppRoutes.ocr, extra: _current.id);
+
+  // ── نقل الصورة/الفيديو الحالي للمجلد الآمن ────────────────────
+  Future<void> _secureCurrent() async {
+    final item = _current;
+    final secureFile = await SecureStorageService.instance.addAsset(item.asset);
+    if (!mounted) return;
+
+    if (secureFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to move to Secure Folder')),
+      );
+      return;
+    }
+
+    ref.read(secureRepoProvider).save(secureFile);
+
+    // الأصل انحذف من المعرض فعلياً — ما نقدر نضل بهاي الصفحة
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Moved to Secure Folder')),
+    );
+    // نرجّع الـ id حتى الشاشة اللي فتحتنا تشيله من القائمة فوراً
+    context.pop(item.id);
+  }
+
+  // ── معلومات الملف الحقيقية ──────────────────────────────────
+  Future<void> _showInfo() async {
+    final item = _current;
+
+    // بعض الملفات ممكن تصير غير موجودة (مثلاً انحذفت/انتقلت)
+    // فما لازم نكسر الشاشة — نعرض اللي عنا ونتجاهل الباقي بهدوء.
+    String sizeLabel = 'Unknown';
+    try {
+      final file = await item.asset.file;
+      final bytes = await file?.length() ?? 0;
+      if (bytes > 0) {
+        sizeLabel = bytes < 1024 * 1024
+            ? '${(bytes / 1024).toStringAsFixed(1)} KB'
+            : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+      }
+    } catch (_) {
+      // الملف مش موجود فعلياً على الجهاز — منكمل بباقي المعلومات
+    }
+
+    String? mimeType;
+    try {
+      mimeType = await item.asset.mimeTypeAsync;
+    } catch (_) {}
+
+    double? lat, lng;
+    try {
+      final latLng = await item.asset.latlngAsync();
+      lat = latLng?.latitude;
+      lng = latLng?.longitude;
+    } catch (_) {}
+    final hasLocation = lat != null && lng != null;
+
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(item.title.isEmpty ? 'File Info' : item.title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _InfoRow('Name', item.title.isEmpty ? '—' : item.title),
+              _InfoRow('Type', item.isVideo ? 'Video' : 'Image'),
+              if (mimeType != null) _InfoRow('Format', mimeType),
+              _InfoRow('Resolution', '${item.width}×${item.height}'),
+              _InfoRow('Size', sizeLabel),
+              _InfoRow('Date',
+                  item.createDate.toString().split('.').first),
+              if (item.isVideo)
+                _InfoRow('Duration', '${item.asset.videoDuration.inSeconds}s'),
+              if (hasLocation)
+                _InfoRow('Location',
+                    '${lat!.toStringAsFixed(5)}, ${lng!.toStringAsFixed(5)}'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
+  // ── نسخ/نقل الصورة لمجلد حقيقي على الجهاز ────────────────────
+  // نستنى إغلاق شيت الخيارات بالكامل قبل ما نفتح شيت الاختيار،
+  // بدل ما نفتحه بنفس اللحظة (كان يسبب تعارض بالتنقّل).
+  Future<void> _pickAlbum({required bool move}) async {
+    if (!mounted) return;
+    final item = _current;
+
+    final choice = await showModalBottomSheet<AlbumTarget>(
+      context: context,
+      backgroundColor: const Color(0xFF1C2B3A),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (_) => AlbumPickerSheet(
+        title: move ? 'Move to album' : 'Copy to album',
+        currentAlbumId: item.asset.relativePath,
+      ),
+    );
+    if (choice == null || !mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(move ? 'Moving…' : 'Copying…')),
+    );
+
+    final svc = AlbumService.instance;
+    bool ok;
+    if (move) {
+      ok = choice.isNew
+          ? await svc.moveToNewAlbum(
+              assets: [item.asset], albumName: choice.name)
+          : await svc.moveToExisting(asset: item.asset, target: choice.path!);
+    } else {
+      ok = choice.isNew
+          ? await svc.copyToNewAlbum(asset: item.asset, albumName: choice.name)
+          : await svc.copyToExisting(asset: item.asset, target: choice.path!);
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? (move ? 'Moved to "${choice.name}"' : 'Copied to "${choice.name}"')
+          : 'Operation failed'),
+      backgroundColor: ok ? null : AppColors.errorRed,
+    ));
+
+    if (!ok) return;
+    // المعرض تغيّر — خلّي الشاشات تعيد التحميل
+    ref.read(galleryNeedsRefreshProvider.notifier).state = true;
+    // بالنقل الملف ما عاد بمكانه القديم، فمنطلع من صفحة العرض
+    if (move) context.pop(item.id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -237,19 +386,37 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
               onEdit: _editCurrent,
               onShare: _shareCurrent,
               onDelete: _deleteCurrent,
+              onSecure: _secureCurrent,
             )
           : null,
     );
   }
 
-  void _showOptions() {
-    showModalBottomSheet(
+  // منستنى إغلاق الشيت بالكامل (await) قبل ما ننفّذ الفعل المختار —
+  // فتح دايالوج/شيت جديد فوراً بنفس اللحظة كان يسبب تعارض بالتنقل.
+  Future<void> _showOptions() async {
+    final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: const Color(0xFF1C2B3A),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-      builder: (_) => _OptionsSheet(item: _current),
+      builder: (_) => const _OptionsSheet(),
     );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'info':
+        _showInfo();
+        break;
+      case 'ocr':
+        _extractText();
+        break;
+      case 'copy':
+        _pickAlbum(move: false);
+        break;
+      case 'move':
+        _pickAlbum(move: true);
+        break;
+    }
   }
 }
 
@@ -434,11 +601,13 @@ class _BottomToolbar extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onShare;
   final VoidCallback onDelete;
+  final VoidCallback onSecure;
   const _BottomToolbar({
     required this.item,
     required this.onEdit,
     required this.onShare,
     required this.onDelete,
+    required this.onSecure,
   });
 
   @override
@@ -461,6 +630,10 @@ class _BottomToolbar extends StatelessWidget {
             _Btn(icon: Icons.tune_rounded, label: 'Edit', onTap: onEdit),
           _Btn(icon: Icons.ios_share_rounded, label: 'Share', onTap: onShare),
           _Btn(
+              icon: Icons.lock_outline_rounded,
+              label: 'Secure',
+              onTap: () => _confirmSecure(context, onSecure)),
+          _Btn(
               icon: Icons.delete_outline_rounded,
               label: 'Delete',
               onTap: onDelete,
@@ -469,6 +642,29 @@ class _BottomToolbar extends StatelessWidget {
       ),
     );
   }
+}
+
+void _confirmSecure(BuildContext context, VoidCallback onConfirm) {
+  showDialog(
+    context: context,
+    builder: (dialogCtx) => AlertDialog(
+      title: const Text('Move to Secure Folder?'),
+      content: const Text(
+          'This file will be hidden and removed from your gallery.'),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel')),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(dialogCtx);
+            onConfirm();
+          },
+          child: const Text('Move'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Btn extends StatelessWidget {
@@ -500,11 +696,10 @@ class _Btn extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────
-// Options Sheet
+// Options Sheet — كل خيار بيسكّر الشيت ويرجّع مفتاح الفعل المختار
 // ─────────────────────────────────────────
 class _OptionsSheet extends StatelessWidget {
-  final MediaItem item;
-  const _OptionsSheet({required this.item});
+  const _OptionsSheet();
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -514,64 +709,60 @@ class _OptionsSheet extends StatelessWidget {
           decoration: BoxDecoration(color: Colors.white24,
               borderRadius: BorderRadius.circular(2))),
       const SizedBox(height: 20),
-      _Opt(icon: Icons.info_outline,    label: 'File Info',         onTap: () {}),
-      _Opt(icon: Icons.text_fields,     label: 'Extract Text (OCR)',onTap: () {}),
-      _Opt(icon: Icons.drive_file_move_outline, label: 'Move to Album', onTap: () {}),
+      const _Opt(icon: Icons.info_outline, label: 'File Info', action: 'info'),
+      const _Opt(icon: Icons.text_fields, label: 'Extract Text (OCR)', action: 'ocr'),
+      const _Opt(
+          icon: Icons.copy_all_outlined, label: 'Copy to Album', action: 'copy'),
+      const _Opt(
+          icon: Icons.drive_file_move_outline,
+          label: 'Move to Album',
+          action: 'move'),
     ]),
   );
 }
 
+class _InfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _InfoRow(this.label, this.value);
+
+  // القيم الطويلة (اسم ملف، إحداثيات...) كانت تطلّع خطوط التجاوز
+  // الصفراء لأن الـ Row ما كان يسمح للنص يلتف. صار عنده مساحة مرنة.
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 92,
+              child: Text(label,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 13)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                softWrap: true,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 class _Opt extends StatelessWidget {
-  final IconData icon; final String label; final VoidCallback onTap;
-  const _Opt({required this.icon, required this.label, required this.onTap});
+  final IconData icon; final String label; final String action;
+  const _Opt({required this.icon, required this.label, required this.action});
 
   @override
   Widget build(BuildContext context) => ListTile(
     leading: Icon(icon, color: Colors.white70),
     title: Text(label, style: const TextStyle(color: Colors.white)),
-    onTap: () { Navigator.pop(context); onTap(); },
+    onTap: () => Navigator.pop(context, action),
   );
 }
-//
-// // زر Secure في detail — يضيف/يشيل من المجلد السري
-// class _SecureBtn extends ConsumerWidget {
-//   final MediaItem item;
-//   const _SecureBtn({required this.item});
-//
-//   @override
-//   Widget build(BuildContext context, WidgetRef ref) {
-//     final repo = SecureRepo(ref.read(objectBoxProvider));
-//     final isSecure = repo.isSecure(item.id);
-//
-//     return GestureDetector(
-//       onTap: () {
-//         if (isSecure) {
-//           repo.removeFile(item.id);
-//           ScaffoldMessenger.of(context).showSnackBar(
-//             const SnackBar(content: Text('Removed from Secure Folder')),
-//           );
-//         } else {
-//           repo.addFile(item.id);
-//           ScaffoldMessenger.of(context).showSnackBar(
-//             const SnackBar(content: Text('Added to Secure Folder')),
-//           );
-//         }
-//       },
-//       child: Column(mainAxisSize: MainAxisSize.min, children: [
-//         Icon(
-//           isSecure ? Icons.lock_rounded : Icons.lock_outline,
-//           color: isSecure ? AppColors.mintAccent : Colors.white,
-//           size: 24,
-//         ),
-//         const SizedBox(height: 4),
-//         Text(
-//           isSecure ? 'Secured' : 'Secure',
-//           style: TextStyle(
-//             color: isSecure ? AppColors.mintAccent : Colors.white,
-//             fontSize: 11, fontWeight: FontWeight.w500,
-//           ),
-//         ),
-//       ]),
-//     );
-//   }
-// }

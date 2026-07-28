@@ -13,14 +13,14 @@ import 'home/widgets/media_grid_item.dart';
 class _ComingSoon extends StatelessWidget {
   final String title;
   final IconData icon;
-  final String subtitle;
   final bool showBack;
   const _ComingSoon({
     required this.title,
     required this.icon,
-    this.subtitle = 'Coming soon',
     this.showBack = false,
   });
+
+  static const subtitle = 'Coming soon';
 
   @override
   Widget build(BuildContext context) {
@@ -108,32 +108,6 @@ class _CircleBtn extends StatelessWidget {
                 Center(child: Icon(icon, color: AppColors.navyDeep, size: 20)),
           ),
         ),
-      );
-}
-
-class SearchScreen extends StatelessWidget {
-  const SearchScreen({super.key});
-  @override
-  Widget build(BuildContext context) =>
-      const _ComingSoon(title: 'Search', icon: Icons.search_rounded);
-}
-
-class AlbumsScreen extends StatelessWidget {
-  const AlbumsScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const _ComingSoon(
-        title: 'Smart Albums',
-        icon: Icons.auto_awesome_mosaic_rounded,
-        subtitle: 'AI albums — coming soon',
-      );
-}
-
-class SuggestionsScreen extends StatelessWidget {
-  const SuggestionsScreen({super.key});
-  @override
-  Widget build(BuildContext context) => const _ComingSoon(
-        title: 'For You',
-        icon: Icons.auto_awesome_rounded,
       );
 }
 
@@ -280,10 +254,16 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                           final item = _items[index];
                           return MediaGridItem(
                             item: item,
-                            onTap: () => context.push(
+                            onTap: () => context.push<String>(
                               AppRoutes.detail,
                               extra: {'id': item.id, 'items': _items},
-                            ),
+                            ).then((removedId) {
+                              // انحذفت/انتقلت للسكيور — نشيلها من الشبكة فوراً
+                              if (removedId != null && mounted) {
+                                setState(() => _items
+                                    .removeWhere((e) => e.id == removedId));
+                              }
+                            }),
                           );
                         },
                       ),

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:photo_manager/photo_manager.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/providers/gallery_refresh_provider.dart';
 import '../../data/database/objectbox/entities.dart';
 import '../../data/database/objectbox/secure_repo.dart';
 import '../../main.dart';
@@ -25,13 +26,14 @@ final _unlockedProvider = StateProvider<bool>((_) => false);
 // قائمة الملفات المحمية
 final _secureFilesProvider =
 StateNotifierProvider<_SecureNotifier, AsyncValue<List<SecureFile>>>(
-      (ref) => _SecureNotifier(ref.read(secureRepoProvider)),
+      (ref) => _SecureNotifier(ref.read(secureRepoProvider), ref),
 );
 
 class _SecureNotifier
     extends StateNotifier<AsyncValue<List<SecureFile>>> {
   final SecureRepo _repo;
-  _SecureNotifier(this._repo) : super(const AsyncValue.loading()) {
+  final Ref _ref;
+  _SecureNotifier(this._repo, this._ref) : super(const AsyncValue.loading()) {
     load();
   }
 
@@ -46,28 +48,38 @@ class _SecureNotifier
     }
   }
 
-  Future<void> addAsset(AssetEntity asset) async {
-    // 1. نقل فيزيائي + توليد thumbnail
-    final secureFile =
-    await SecureStorageService.instance.addAsset(asset);
-    if (secureFile == null) return;
-
-    // 2. حفظ في ObjectBox
-    _repo.save(secureFile);
-
-    // 3. تحديث الـ state
-    load();
+  // يرجع true فقط إذا انتقل الملف فعلاً — الواجهة تعتمد عليها
+  // لعرض رسالة نجاح/فشل صحيحة بدل ما تفترض النجاح دايماً
+  Future<bool> addAsset(AssetEntity asset) async {
+    final added = await addAssets([asset]);
+    return added > 0;
   }
 
-  Future<void> restoreFile(SecureFile file) async {
+  // إضافة دفعة كاملة بعملية حذف واحدة من المعرض (بدل واحدة لكل صورة)
+  // يرجع عدد العناصر اللي انتقلت فعلاً
+  Future<int> addAssets(List<AssetEntity> assets) async {
+    final secureFiles = await SecureStorageService.instance.addAssets(assets);
+    for (final f in secureFiles) {
+      _repo.save(f);
+    }
+    load();
+    return secureFiles.length;
+  }
+
+  // يرجع true إذا رجع الملف فعلاً للمعرض
+  Future<bool> restoreFile(SecureFile file) async {
     // 1. نرجع الملف للمعرض العام
     final ok = await SecureStorageService.instance.restoreFile(file);
-    if (!ok) return;
+    if (!ok) return false;
 
     // 2. نحذف من ObjectBox
     _repo.remove(file.id);
 
+    // 3. نعلّم إن المعرض صار قديم — الرئيسية بتعيد التحميل لما نرجعلها
+    _ref.read(galleryNeedsRefreshProvider.notifier).state = true;
+
     load();
+    return true;
   }
 
   Future<void> deleteFile(SecureFile file) async {
@@ -84,11 +96,50 @@ class _SecureNotifier
 // ═══════════════════════════════════════════════════════════════
 // SecureScreen — entry point
 // ═══════════════════════════════════════════════════════════════
-class SecureScreen extends ConsumerWidget {
+class SecureScreen extends ConsumerStatefulWidget {
   const SecureScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SecureScreen> createState() => _SecureScreenState();
+}
+
+class _SecureScreenState extends ConsumerState<SecureScreen>
+    with WidgetsBindingObserver {
+  // نخزن الـ notifier مباشرة بدل ما نستخدم ref بالـ dispose
+  // لأن Riverpod يمنع استخدام ref بعد ما يبلش تفكيك الـ widget
+  late final StateController<bool> _unlockedCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _unlockedCtrl = ref.read(_unlockedProvider.notifier);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // نقفل المجلد الآمن دايماً عند الخروج — لازم كلمة السر من جديد كل مرة.
+    //
+    // لازم نأجّل التعديل: Riverpod يمنع تعديل أي provider أثناء dispose
+    // (وقت ما تكون شجرة الودجت عم تتفكك)، وكان يرمي استثناء غير معالج
+    // كل مرة نطلع فيها من المجلد الآمن ويخرّب حالة التنقّل بعدها.
+    final ctrl = _unlockedCtrl;
+    Future(() => ctrl.state = false);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // نقفل أيضاً لو التطبيق راح للخلفية (تبديل تطبيقات، قفل الشاشة...)
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _unlockedCtrl.state = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final unlocked = ref.watch(_unlockedProvider);
     return unlocked ? const _VaultView() : const _AuthGate();
   }
@@ -302,11 +353,24 @@ class _AuthGateState extends ConsumerState<_AuthGate> {
 // ═══════════════════════════════════════════════════════════════
 // _VaultView — عرض الملفات المحمية
 // ═══════════════════════════════════════════════════════════════
-class _VaultView extends ConsumerWidget {
+class _VaultView extends ConsumerStatefulWidget {
   const _VaultView();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_VaultView> createState() => _VaultViewState();
+}
+
+class _VaultViewState extends ConsumerState<_VaultView> {
+  @override
+  void initState() {
+    super.initState();
+    // نضمن قائمة محدّثة من القرص كل مرة يفتح فيها المجلد الآمن
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => ref.read(_secureFilesProvider.notifier).load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final asyncFiles = ref.watch(_secureFilesProvider);
     final notifier = ref.read(_secureFilesProvider.notifier);
 
@@ -516,13 +580,20 @@ class _VaultView extends ConsumerWidget {
                   style: TextStyle(color: Colors.white38, fontSize: 12)),
               onTap: () async {
                 Navigator.pop(context);
-                final ok = await notifier.restoreFile(file).then((_) => true)
-                    .catchError((_) => false);
+                // restoreFile يرجّع النتيجة الحقيقية — قبل كان الكود
+                // يعتبر أي انتهاء نجاح حتى لو فشلت الاستعادة فعلياً
+                var ok = false;
+                try {
+                  ok = await notifier.restoreFile(file);
+                } catch (_) {
+                  ok = false;
+                }
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                     content: Text(ok
                         ? 'Restored to gallery'
                         : 'Failed to restore'),
+                    backgroundColor: ok ? null : AppColors.errorRed,
                   ));
                 }
               },
@@ -549,17 +620,17 @@ class _VaultView extends ConsumerWidget {
       _SecureNotifier notifier) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         title: const Text('Delete permanently?'),
         content: const Text(
             'This file will be deleted forever and cannot be recovered.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogCtx),
               child: const Text('Cancel')),
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogCtx);
               notifier.deleteFile(file);
             },
             child: const Text('Delete',
@@ -580,15 +651,18 @@ class _VaultView extends ConsumerWidget {
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (_) => _GalleryPicker(
         onConfirm: (assets) async {
-          for (final asset in assets) {
-            await notifier.addAsset(asset);
-          }
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(
-                  '${assets.length} file(s) moved to Secure Folder')),
-            );
-          }
+          // دفعة وحدة: نسخ الكل ثم حذف الكل من المعرض بطلب واحد
+          // (بدل ديالوج تأكيد حذف منفصل لكل صورة كان يوقف/يتجاهل الباقي)
+          final succeeded = await notifier.addAssets(assets);
+          if (!context.mounted) return;
+          final failed = assets.length - succeeded;
+          final message = failed == 0
+              ? '$succeeded file(s) moved to Secure Folder'
+              : '$succeeded moved, $failed failed';
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(message),
+            backgroundColor: failed == 0 ? null : AppColors.errorRed,
+          ));
         },
       ),
     );
@@ -720,7 +794,13 @@ class _GalleryPickerState extends State<_GalleryPicker> {
 
   Future<void> _load() async {
     final albums = await PhotoManager.getAssetPathList(
-        type: RequestType.common, onlyAll: true);
+      type: RequestType.common,
+      onlyAll: true,
+      // الأحدث أول
+      filterOption: FilterOptionGroup(
+        orders: [const OrderOption(type: OrderOptionType.createDate, asc: false)],
+      ),
+    );
     if (albums.isEmpty) {
       setState(() => _loading = false);
       return;

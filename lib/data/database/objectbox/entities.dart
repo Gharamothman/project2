@@ -17,6 +17,21 @@ class MediaAnalysis {
   @HnswIndex(dimensions: 512, distanceType: VectorDistanceType.cosine)
   Float32List? embedding;
 
+  // ── المرحلة الأولى: تحليل بدون أي نموذج ذكاء اصطناعي ──────────
+
+  /// بصمة إدراكية 64-bit (pHash) — لكشف الصور المكرّرة/المتشابهة.
+  /// نخزّنها كـ int لأن مقارنة البتّات أسرع بكثير من النصوص.
+  @Index()
+  int? phash;
+
+  /// اللون السائد بالصورة (ARGB) — للبحث باللون.
+  int? dominantColor;
+
+  /// درجة جودة 0..100 (حدّة + إضاءة) — لاقتراح الصورة الشخصية/الغلاف.
+  double? qualityScore;
+  double? sharpness; // تباين لابلاسي — الحدّة الخام
+  double? brightness; // متوسط الإضاءة 0..1
+
   DateTime analyzedAt;
   bool isAnalyzed;
 
@@ -29,6 +44,11 @@ class MediaAnalysis {
     this.credibilityScore,
     this.labelsJson,
     this.embedding,
+    this.phash,
+    this.dominantColor,
+    this.qualityScore,
+    this.sharpness,
+    this.brightness,
     required this.analyzedAt,
     this.isAnalyzed = false,
   });
@@ -102,6 +122,43 @@ class SecureFile {
   });
 
   bool get isVideo => mimeType == 'video';
+}
+
+@Entity()
+class CustomAlbum {
+  @Id()
+  int id = 0;
+
+  String name;
+  String? coverAssetId;
+  DateTime createdAt;
+
+  @Backlink('album')
+  final items = ToMany<CustomAlbumItem>();
+
+  CustomAlbum({
+    this.id = 0,
+    required this.name,
+    this.coverAssetId,
+    required this.createdAt,
+  });
+}
+
+@Entity()
+class CustomAlbumItem {
+  @Id()
+  int id = 0;
+
+  String assetId;
+  DateTime addedAt;
+
+  final album = ToOne<CustomAlbum>();
+
+  CustomAlbumItem({
+    this.id = 0,
+    required this.assetId,
+    required this.addedAt,
+  });
 }
 
 @Entity()

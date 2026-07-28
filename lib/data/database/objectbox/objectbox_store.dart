@@ -25,6 +25,8 @@ class ObjectBoxStore {
   Box<SecureFile>    get secureBox   => store.box<SecureFile>();
   Box<DuplicateGroup> get dupGroupBox => store.box<DuplicateGroup>();
   Box<DuplicateMember> get dupMemberBox => store.box<DuplicateMember>();
+  Box<CustomAlbum>     get customAlbumBox     => store.box<CustomAlbum>();
+  Box<CustomAlbumItem> get customAlbumItemBox => store.box<CustomAlbumItem>();
 
   void close() => store.close();
 }

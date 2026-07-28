@@ -99,7 +99,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(3, 6843951167299019905),
     name: 'MediaAnalysis',
-    lastPropertyId: const obx_int.IdUid(10, 8851362538303239846),
+    lastPropertyId: const obx_int.IdUid(15, 2018767928667136425),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -163,6 +163,37 @@ final _entities = <obx_int.ModelEntity>[
         id: const obx_int.IdUid(10, 8851362538303239846),
         name: 'isAnalyzed',
         type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(11, 8134185494525847203),
+        name: 'phash',
+        type: 6,
+        flags: 8,
+        indexId: const obx_int.IdUid(7, 1798053324955907866),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(12, 540472471285427869),
+        name: 'dominantColor',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(13, 2737884168664905920),
+        name: 'qualityScore',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(14, 321789720558462234),
+        name: 'sharpness',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(15, 2018767928667136425),
+        name: 'brightness',
+        type: 8,
         flags: 0,
       ),
     ],
@@ -316,6 +347,83 @@ final _entities = <obx_int.ModelEntity>[
     relations: <obx_int.ModelRelation>[],
     backlinks: <obx_int.ModelBacklink>[],
   ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(7, 970067552786728860),
+    name: 'CustomAlbum',
+    lastPropertyId: const obx_int.IdUid(4, 3884161860574141544),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 8670319096200488256),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 8090477834461704185),
+        name: 'name',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 2647757585281237871),
+        name: 'coverAssetId',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 3884161860574141544),
+        name: 'createdAt',
+        type: 10,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[
+      obx_int.ModelBacklink(
+        name: 'items',
+        srcEntity: 'CustomAlbumItem',
+        srcField: 'album',
+      ),
+    ],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(8, 4630307715744011095),
+    name: 'CustomAlbumItem',
+    lastPropertyId: const obx_int.IdUid(4, 5416714441103664826),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 6023084249975967573),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 6206161109215877906),
+        name: 'assetId',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 8457904626303445084),
+        name: 'addedAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 5416714441103664826),
+        name: 'albumId',
+        type: 11,
+        flags: 520,
+        indexId: const obx_int.IdUid(6, 2755985372600004099),
+        relationField: 'album',
+        relationTarget: 'CustomAlbum',
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
 ];
 
 /// Shortcut for [obx.Store.new] that passes [getObjectBoxModel] and for Flutter
@@ -361,8 +469,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
     // Typically, this is done with `dart run build_runner build`.
     generatorVersion: obx_int.GeneratorVersion.v2025_12_16,
     entities: _entities,
-    lastEntityId: const obx_int.IdUid(6, 9000331004368135959),
-    lastIndexId: const obx_int.IdUid(5, 6611171340407742716),
+    lastEntityId: const obx_int.IdUid(8, 4630307715744011095),
+    lastIndexId: const obx_int.IdUid(7, 1798053324955907866),
     lastRelationId: const obx_int.IdUid(0, 0),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [],
@@ -512,7 +620,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final embeddingOffset = object.embedding == null
             ? null
             : fbb.writeListFloat32(object.embedding!);
-        fbb.startTable(11);
+        fbb.startTable(16);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, assetIdOffset);
         fbb.addOffset(2, aiCaptionOffset);
@@ -523,6 +631,11 @@ obx_int.ModelDefinition getObjectBoxModel() {
         fbb.addOffset(7, embeddingOffset);
         fbb.addInt64(8, object.analyzedAt.millisecondsSinceEpoch);
         fbb.addBool(9, object.isAnalyzed);
+        fbb.addInt64(10, object.phash);
+        fbb.addInt64(11, object.dominantColor);
+        fbb.addFloat64(12, object.qualityScore);
+        fbb.addFloat64(13, object.sharpness);
+        fbb.addFloat64(14, object.brightness);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -554,6 +667,31 @@ obx_int.ModelDefinition getObjectBoxModel() {
         ).vTableGetNullable(buffer, rootOffset, 16);
         final embeddingParam = const obx_int.Float32ListReader()
             .vTableGetNullable(buffer, rootOffset, 18);
+        final phashParam = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          24,
+        );
+        final dominantColorParam = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          26,
+        );
+        final qualityScoreParam = const fb.Float64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          28,
+        );
+        final sharpnessParam = const fb.Float64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          30,
+        );
+        final brightnessParam = const fb.Float64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          32,
+        );
         final analyzedAtParam = DateTime.fromMillisecondsSinceEpoch(
           const fb.Int64Reader().vTableGet(buffer, rootOffset, 20, 0),
         );
@@ -572,6 +710,11 @@ obx_int.ModelDefinition getObjectBoxModel() {
           credibilityScore: credibilityScoreParam,
           labelsJson: labelsJsonParam,
           embedding: embeddingParam,
+          phash: phashParam,
+          dominantColor: dominantColorParam,
+          qualityScore: qualityScoreParam,
+          sharpness: sharpnessParam,
+          brightness: brightnessParam,
           analyzedAt: analyzedAtParam,
           isAnalyzed: isAnalyzedParam,
         );
@@ -781,6 +924,117 @@ obx_int.ModelDefinition getObjectBoxModel() {
         return object;
       },
     ),
+    CustomAlbum: obx_int.EntityDefinition<CustomAlbum>(
+      model: _entities[6],
+      toOneRelations: (CustomAlbum object) => [],
+      toManyRelations: (CustomAlbum object) => {
+        obx_int.RelInfo<CustomAlbumItem>.toOneBacklink(
+          4,
+          object.id,
+          (CustomAlbumItem srcObject) => srcObject.album,
+        ): object.items,
+      },
+      getId: (CustomAlbum object) => object.id,
+      setId: (CustomAlbum object, int id) {
+        object.id = id;
+      },
+      objectToFB: (CustomAlbum object, fb.Builder fbb) {
+        final nameOffset = fbb.writeString(object.name);
+        final coverAssetIdOffset = object.coverAssetId == null
+            ? null
+            : fbb.writeString(object.coverAssetId!);
+        fbb.startTable(5);
+        fbb.addInt64(0, object.id);
+        fbb.addOffset(1, nameOffset);
+        fbb.addOffset(2, coverAssetIdOffset);
+        fbb.addInt64(3, object.createdAt.millisecondsSinceEpoch);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final nameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 6, '');
+        final coverAssetIdParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 8);
+        final createdAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 10, 0),
+        );
+        final object = CustomAlbum(
+          id: idParam,
+          name: nameParam,
+          coverAssetId: coverAssetIdParam,
+          createdAt: createdAtParam,
+        );
+        obx_int.InternalToManyAccess.setRelInfo<CustomAlbum>(
+          object.items,
+          store,
+          obx_int.RelInfo<CustomAlbumItem>.toOneBacklink(
+            4,
+            object.id,
+            (CustomAlbumItem srcObject) => srcObject.album,
+          ),
+        );
+        return object;
+      },
+    ),
+    CustomAlbumItem: obx_int.EntityDefinition<CustomAlbumItem>(
+      model: _entities[7],
+      toOneRelations: (CustomAlbumItem object) => [object.album],
+      toManyRelations: (CustomAlbumItem object) => {},
+      getId: (CustomAlbumItem object) => object.id,
+      setId: (CustomAlbumItem object, int id) {
+        object.id = id;
+      },
+      objectToFB: (CustomAlbumItem object, fb.Builder fbb) {
+        final assetIdOffset = fbb.writeString(object.assetId);
+        fbb.startTable(5);
+        fbb.addInt64(0, object.id);
+        fbb.addOffset(1, assetIdOffset);
+        fbb.addInt64(2, object.addedAt.millisecondsSinceEpoch);
+        fbb.addInt64(3, object.album.targetId);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final assetIdParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 6, '');
+        final addedAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 8, 0),
+        );
+        final object = CustomAlbumItem(
+          id: idParam,
+          assetId: assetIdParam,
+          addedAt: addedAtParam,
+        );
+        object.album.targetId = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          10,
+          0,
+        );
+        object.album.attach(store);
+        return object;
+      },
+    ),
   };
 
   return obx_int.ModelDefinition(model, bindings);
@@ -889,6 +1143,31 @@ class MediaAnalysis_ {
   static final isAnalyzed = obx.QueryBooleanProperty<MediaAnalysis>(
     _entities[2].properties[9],
   );
+
+  /// See [MediaAnalysis.phash].
+  static final phash = obx.QueryIntegerProperty<MediaAnalysis>(
+    _entities[2].properties[10],
+  );
+
+  /// See [MediaAnalysis.dominantColor].
+  static final dominantColor = obx.QueryIntegerProperty<MediaAnalysis>(
+    _entities[2].properties[11],
+  );
+
+  /// See [MediaAnalysis.qualityScore].
+  static final qualityScore = obx.QueryDoubleProperty<MediaAnalysis>(
+    _entities[2].properties[12],
+  );
+
+  /// See [MediaAnalysis.sharpness].
+  static final sharpness = obx.QueryDoubleProperty<MediaAnalysis>(
+    _entities[2].properties[13],
+  );
+
+  /// See [MediaAnalysis.brightness].
+  static final brightness = obx.QueryDoubleProperty<MediaAnalysis>(
+    _entities[2].properties[14],
+  );
 }
 
 /// [PersonAsset] entity fields to define ObjectBox queries.
@@ -992,5 +1271,56 @@ class SecureFile_ {
   /// See [SecureFile.duration].
   static final duration = obx.QueryIntegerProperty<SecureFile>(
     _entities[5].properties[9],
+  );
+}
+
+/// [CustomAlbum] entity fields to define ObjectBox queries.
+class CustomAlbum_ {
+  /// See [CustomAlbum.id].
+  static final id = obx.QueryIntegerProperty<CustomAlbum>(
+    _entities[6].properties[0],
+  );
+
+  /// See [CustomAlbum.name].
+  static final name = obx.QueryStringProperty<CustomAlbum>(
+    _entities[6].properties[1],
+  );
+
+  /// See [CustomAlbum.coverAssetId].
+  static final coverAssetId = obx.QueryStringProperty<CustomAlbum>(
+    _entities[6].properties[2],
+  );
+
+  /// See [CustomAlbum.createdAt].
+  static final createdAt = obx.QueryDateProperty<CustomAlbum>(
+    _entities[6].properties[3],
+  );
+
+  /// see [CustomAlbum.items]
+  static final items = obx.QueryBacklinkToMany<CustomAlbumItem, CustomAlbum>(
+    CustomAlbumItem_.album,
+  );
+}
+
+/// [CustomAlbumItem] entity fields to define ObjectBox queries.
+class CustomAlbumItem_ {
+  /// See [CustomAlbumItem.id].
+  static final id = obx.QueryIntegerProperty<CustomAlbumItem>(
+    _entities[7].properties[0],
+  );
+
+  /// See [CustomAlbumItem.assetId].
+  static final assetId = obx.QueryStringProperty<CustomAlbumItem>(
+    _entities[7].properties[1],
+  );
+
+  /// See [CustomAlbumItem.addedAt].
+  static final addedAt = obx.QueryDateProperty<CustomAlbumItem>(
+    _entities[7].properties[2],
+  );
+
+  /// See [CustomAlbumItem.album].
+  static final album = obx.QueryRelationToOne<CustomAlbumItem, CustomAlbum>(
+    _entities[7].properties[3],
   );
 }
