@@ -7,7 +7,7 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../data/database/objectbox/entities.dart';
 import '../data/database/objectbox/objectbox_store.dart';
-import '../../objectbox.g.dart';
+import '../objectbox.g.dart';
 import 'image_analysis.dart';
 
 // ═══════════════════════════════════════════════════════════════

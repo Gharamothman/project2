@@ -290,6 +290,7 @@ class IosSearchField extends StatelessWidget {
   final VoidCallback? onMic;
   final bool listening;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
 
   const IosSearchField({
     super.key,
@@ -298,6 +299,7 @@ class IosSearchField extends StatelessWidget {
     this.onMic,
     this.listening = false,
     this.onChanged,
+    this.onSubmitted,
   });
 
   @override
@@ -318,6 +320,7 @@ class IosSearchField extends StatelessWidget {
             child: TextField(
               controller: controller,
               onChanged: onChanged,
+              onSubmitted: onSubmitted,
               style: const TextStyle(fontSize: 15.5),
               decoration: InputDecoration(
                 isDense: true,

@@ -13,6 +13,7 @@ import '../../features/editor/editor_screen.dart';
 import '../../features/favorites/favorites_album_screen.dart';
 import '../../features/collage/collage_screen.dart';
 import '../../features/search/search_screen.dart';
+import '../../features/ocr/ocr_screen.dart' as smart_ocr;
 import '../../features/albums/smart_albums_screen.dart';
 import '../../features/albums/duplicates_screen.dart';
 import '../../features/albums/people_screen.dart';
@@ -38,7 +39,7 @@ class AppRoutes {
   static const collage      = '/collage';
   static const duplicates   = '/duplicates';
   static const people       = '/people';
-  static const personAlbum  = '/person-album';
+  static const personDetail = '/person-detail';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -84,7 +85,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.ocr,
         builder: (_, state) =>
-            OcrScreen(assetId: state.extra as String? ?? ''),
+            smart_ocr.OcrScreen(assetId: state.extra as String? ?? ''),
       ),
       GoRoute(path: AppRoutes.secure, builder: (_, __) => const SecureScreen()),
       GoRoute(
@@ -105,9 +106,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const PeopleScreen(),
       ),
       GoRoute(
-        path: AppRoutes.personAlbum,
+        path: AppRoutes.personDetail,
         builder: (_, state) =>
-            PersonAlbumScreen(name: state.extra as String? ?? 'Person'),
+            PersonDetailScreen(personId: state.extra as String),
       ),
       GoRoute(
         path: AppRoutes.video,

@@ -51,6 +51,27 @@ class MediaRepository {
     return assets.map(MediaItem.fromAsset).toList();
   }
 
+  /// Raw assets for the merged offline AI indexer. Results are newest-first
+  /// because [_getAllAlbum] applies descending createDate ordering.
+  Future<List<AssetEntity>> loadRecentAssets({
+    RequestType type = RequestType.image,
+    int limit = 500,
+  }) async {
+    final album = await _getAllAlbum(type);
+    if (album == null) return const [];
+    return album.getAssetListPaged(page: 0, size: limit);
+  }
+
+  Future<List<AssetEntity>> loadRawPage({
+    RequestType type = RequestType.image,
+    required int page,
+    int pageSize = 200,
+  }) async {
+    final album = await _getAllAlbum(type);
+    if (album == null) return const [];
+    return album.getAssetListPaged(page: page, size: pageSize);
+  }
+
   Future<List<AlbumInfo>> getFolderAlbums() async {
     final paths = await PhotoManager.getAssetPathList(
       type: RequestType.common,

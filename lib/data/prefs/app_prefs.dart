@@ -7,6 +7,8 @@ class AppPrefs {
   static const _keyFirstLaunch  = 'first_launch';
   static const _keyGridColumns  = 'grid_columns';
   static const _keyThemeMode    = 'theme_mode'; // 'light' | 'dark' | 'system'
+  static const _keyBackgroundIndexing = 'background_indexing_enabled';
+  static const _keyArabicOcr = 'arabic_ocr_enabled';
 
   Future<SharedPreferences> get _p => SharedPreferences.getInstance();
 
@@ -28,4 +30,16 @@ class AppPrefs {
 
   Future<void> setThemeMode(String mode) async =>
       (await _p).setString(_keyThemeMode, mode);
+
+  Future<bool> get backgroundIndexingEnabled async =>
+      (await _p).getBool(_keyBackgroundIndexing) ?? false;
+
+  Future<void> setBackgroundIndexingEnabled(bool enabled) async =>
+      (await _p).setBool(_keyBackgroundIndexing, enabled);
+
+  Future<bool> get arabicOcrEnabled async =>
+      (await _p).getBool(_keyArabicOcr) ?? true;
+
+  Future<void> setArabicOcrEnabled(bool enabled) async =>
+      (await _p).setBool(_keyArabicOcr, enabled);
 }

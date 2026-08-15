@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 import 'data/database/objectbox/objectbox_store.dart';
 import 'services/secure_storage_service.dart';
+import 'services/gallery/background_indexer.dart';
 
 
 final objectBoxProvider = Provider<ObjectBoxStore>((ref) {
@@ -12,6 +13,7 @@ final objectBoxProvider = Provider<ObjectBoxStore>((ref) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await BackgroundIndexService.instance.initialize();
 
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,

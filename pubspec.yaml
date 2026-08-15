@@ -1,5 +1,5 @@
-name: untitled1
-description: "A new Flutter project."
+name: pixmind
+description: "PixMind merged smart offline gallery for Android."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 2.2.0+7
 
 environment:
   sdk: ^3.11.5
@@ -53,16 +53,22 @@ dependencies:
   path: ^1.9.0
   shared_preferences: ^2.2.3
   flutter_secure_storage: ^10.3.1
+  sqflite: ^2.3.3
+
+  # Offline smart-search engine (merged from stable PixMind v2.1.1)
+  google_mlkit_text_recognition: ^0.16.0
+  google_mlkit_face_detection: ^0.14.0
+  google_mlkit_image_labeling: ^0.15.0
+  tesseract_ocr: ^0.5.0
+  tflite_flutter: 0.12.1
+  ultralytics_yolo: 0.6.13
+  workmanager: ^0.10.7
+  battery_plus: ^7.1.1
 
   # Permissions & Auth
   permission_handler: ^11.3.1
   local_auth: ^2.3.0
 
-  # ML Kit — معطّلة مؤقتاً لتسريع البناء (مش مستخدمة حالياً).
-  # لإعادة التفعيل: شيل التعليق + فعّل ocr_service.dart و face_service.dart ثم flutter pub get
-  # google_mlkit_text_recognition: ^0.13.1
-  # google_mlkit_face_detection: ^0.11.0
-  # google_mlkit_image_labeling: ^0.12.0
 
   # Image Processing
   image: ^4.1.7
@@ -106,6 +112,10 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/models/
+    - assets/tessdata_config.json
+    - assets/tessdata/
+    - assets/licenses/
 
 
   # An image asset can refer to one or more resolution-specific "variants", see

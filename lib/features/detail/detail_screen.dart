@@ -17,6 +17,7 @@ import '../selection/selection_actions.dart';
 import '../favorites/favorites_controller.dart';
 import '../secure/secure_screen.dart';
 import '../albums/album_picker_sheet.dart';
+import '../people/photo_people_sheet.dart';
 
 // ═══════════════════════════════════════════════════════════════
 // DetailScreen
@@ -400,7 +401,7 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
       backgroundColor: const Color(0xFF1C2B3A),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-      builder: (_) => const _OptionsSheet(),
+      builder: (_) => _OptionsSheet(isVideo: _current.isVideo),
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -409,6 +410,9 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
         break;
       case 'ocr':
         _extractText();
+        break;
+      case 'people':
+        showPhotoPeopleSheet(context: context, item: _current);
         break;
       case 'copy':
         _pickAlbum(move: false);
@@ -699,7 +703,8 @@ class _Btn extends StatelessWidget {
 // Options Sheet — كل خيار بيسكّر الشيت ويرجّع مفتاح الفعل المختار
 // ─────────────────────────────────────────
 class _OptionsSheet extends StatelessWidget {
-  const _OptionsSheet();
+  final bool isVideo;
+  const _OptionsSheet({required this.isVideo});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -710,7 +715,10 @@ class _OptionsSheet extends StatelessWidget {
               borderRadius: BorderRadius.circular(2))),
       const SizedBox(height: 20),
       const _Opt(icon: Icons.info_outline, label: 'File Info', action: 'info'),
-      const _Opt(icon: Icons.text_fields, label: 'Extract Text (OCR)', action: 'ocr'),
+      if (!isVideo)
+        const _Opt(icon: Icons.text_fields, label: 'Extract Text (OCR)', action: 'ocr'),
+      if (!isVideo)
+        const _Opt(icon: Icons.face_retouching_natural, label: 'People in Photo', action: 'people'),
       const _Opt(
           icon: Icons.copy_all_outlined, label: 'Copy to Album', action: 'copy'),
       const _Opt(

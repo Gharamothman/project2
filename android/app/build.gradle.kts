@@ -5,6 +5,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Keep a single LiteRT runtime for YOLO + MobileFaceNet.
+configurations.configureEach {
+    exclude(group = "com.google.ai.edge.litert", module = "litert-api")
+    resolutionStrategy.force("com.google.ai.edge.litert:litert:2.1.5")
+}
+
 android {
     namespace = "com.example.untitled1"
     compileSdk = flutter.compileSdkVersion
@@ -24,7 +30,7 @@ android {
         applicationId = "com.example.untitled1"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

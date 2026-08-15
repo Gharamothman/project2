@@ -24,10 +24,13 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
   Future<void> _requestPermissions() async {
     setState(() => _loading = true);
 
-    await [Permission.photos, Permission.videos, Permission.microphone].request();
-
+    // Photo access is the only permission required to use the gallery/search.
+    // Microphone stays optional for the teammate voice-search UI.
     final pm = await PhotoManager.requestPermissionExtend();
-    final granted = pm == PermissionState.authorized || pm == PermissionState.limited;
+    final granted = pm.hasAccess;
+    if (granted && !_wasRevoked) {
+      await Permission.microphone.request();
+    }
 
     await AppPrefs.instance.markLaunched();
 

@@ -10,17 +10,20 @@ import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/router/app_router.dart';
 import '../../core/widgets/ios_ui.dart';
+import '../../data/models/index_dashboard_stats.dart';
 import '../../data/models/media_item.dart';
+import '../../data/prefs/app_prefs.dart';
+import '../../services/smart_search_bridge.dart';
 import '../albums/indexing_providers.dart';
 
 // ═══════════════════════════════════════════════════════════════
-// Smart Search — UI only (search logic not implemented yet).
+// Smart Search — teammate UI + stable v2.1.1 offline search engine.
 //
 // The app UI is always English. The AR/EN toggle picks the
 // language the USER types or speaks in — not the interface.
 //
-// Voice: audio stays audio when matching video soundtracks,
-// and is transcribed to text when matching photos.
+// Text/OCR use the merged local index. Color uses the teammate ObjectBox index.
+// Image and voice panels are preserved UI work and are not wired to models yet.
 // ═══════════════════════════════════════════════════════════════
 
 enum SearchMethod { text, image, ocr, color, voice }
@@ -49,12 +52,217 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   SearchMode _mode = SearchMode.general;
   QueryLang _lang = QueryLang.arabic;
   SearchScope _scope = SearchScope.all;
-  bool _useOcr = true;
   Color? _pickedColor;
 
-  // ── نتائج البحث باللون (شغّالة فعليًا) ──────────────────────
+  // ── نتائج البحث: text/OCR من v2.1.1، واللون من ObjectBox ─────
+  final _smart = SmartSearchBridge();
   List<MediaItem> _results = [];
   bool _searching = false;
+  Timer? _searchDebounce;
+  String _searchStatus = 'Type a query to search the offline index.';
+
+  IndexDashboardStats _aiStats = IndexDashboardStats.empty;
+  bool _aiIndexing = false;
+  bool _cancelAiIndex = false;
+  bool _backgroundEnabled = false;
+  bool _arabicOcrEnabled = true;
+  String _aiStatus = 'Offline AI index is ready.';
+  double? _aiProgress;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSmartState();
+  }
+
+  Future<void> _loadSmartState() async {
+    final background = await AppPrefs.instance.backgroundIndexingEnabled;
+    final arabic = await AppPrefs.instance.arabicOcrEnabled;
+    await _refreshAiStats();
+    if (!mounted) return;
+    setState(() {
+      _backgroundEnabled = background;
+      _arabicOcrEnabled = arabic;
+    });
+  }
+
+  Future<void> _refreshAiStats() async {
+    try {
+      final value = await _smart.stats();
+      if (mounted) setState(() => _aiStats = value);
+    } catch (_) {
+      // Permission screen may still be active during first startup.
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    if (_method != SearchMethod.text && _method != SearchMethod.ocr) return;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 320), _runIndexedSearch);
+  }
+
+  Future<void> _runIndexedSearch() async {
+    if (_method != SearchMethod.text && _method != SearchMethod.ocr) return;
+    final rawQuery = _controller.text.trim();
+    if (rawQuery.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _results = [];
+        _searching = false;
+        _searchStatus = 'Type a query to search the offline index.';
+      });
+      return;
+    }
+    if (_scope == SearchScope.videos) {
+      if (!mounted) return;
+      setState(() {
+        _results = [];
+        _searching = false;
+        _searchStatus = 'The current AI index covers photos; video semantic search is not wired yet.';
+      });
+      return;
+    }
+
+    setState(() {
+      _searching = true;
+      _searchStatus = 'Searching locally…';
+    });
+    try {
+      final query = _mode == SearchMode.precise &&
+              !rawQuery.contains(':') &&
+              !rawQuery.contains('"')
+          ? '"$rawQuery"'
+          : rawQuery;
+      final hits = await _smart.search(
+        query,
+        domain: _method == SearchMethod.ocr
+            ? SmartSearchDomain.ocr
+            : SmartSearchDomain.general,
+      );
+      if (!mounted) return;
+      setState(() {
+        _results = hits.map((e) => e.item).toList(growable: false);
+        _searching = false;
+        _searchStatus = hits.isEmpty
+            ? 'No indexed photo matched this query.'
+            : '${hits.length} local result${hits.length == 1 ? '' : 's'}';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _results = [];
+        _searching = false;
+        _searchStatus = 'Search error: $error';
+      });
+    }
+  }
+
+  Future<void> _indexRecentAi() async {
+    if (_aiIndexing) return;
+    setState(() {
+      _aiIndexing = true;
+      _cancelAiIndex = false;
+      _aiProgress = null;
+      _aiStatus = 'Preparing the latest 20 photos…';
+    });
+    try {
+      final result = await _smart.indexRecent(
+        limit: 20,
+        shouldCancel: () => _cancelAiIndex,
+        onProgress: (p) {
+          if (!mounted) return;
+          setState(() {
+            _aiProgress = p.total <= 0 ? null : p.processed / p.total;
+            _aiStatus = p.assetName == null ? p.phase : '${p.phase}\n${p.assetName}';
+          });
+        },
+      );
+      await _refreshAiStats();
+      if (!mounted) return;
+      setState(() {
+        _aiStatus = result.pausedReason ??
+            (result.cancelled
+                ? 'Indexing stopped safely.'
+                : 'Latest 20 finished: ${result.processed} processed, ${result.failed} failed.');
+        if (!result.yoloReady && result.yoloError != null) {
+          _aiStatus += '\nYOLO: ${result.yoloError}';
+        }
+      });
+      if (_controller.text.trim().isNotEmpty) await _runIndexedSearch();
+    } catch (error) {
+      if (mounted) setState(() => _aiStatus = 'Indexing error: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _aiIndexing = false;
+          _aiProgress = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _indexAllAi() async {
+    if (_aiIndexing) return;
+    setState(() {
+      _aiIndexing = true;
+      _cancelAiIndex = false;
+      _aiProgress = null;
+      _aiStatus = 'Discovering the complete photo library…';
+    });
+    try {
+      final result = await _smart.indexAll(
+        shouldCancel: () => _cancelAiIndex,
+        onQueueProgress: (p) {
+          if (!mounted) return;
+          setState(() {
+            _aiProgress = p.progress;
+            _aiStatus = 'Queue: ${p.discovered}/${p.total} photos';
+          });
+        },
+        onProgress: (p) {
+          if (!mounted) return;
+          setState(() {
+            _aiProgress = p.total <= 0 ? null : p.processed / p.total;
+            _aiStatus = p.assetName == null ? p.phase : '${p.phase}\n${p.assetName}';
+          });
+        },
+      );
+      await _refreshAiStats();
+      if (!mounted) return;
+      setState(() {
+        _aiStatus = result.pausedReason ??
+            (result.cancelled
+                ? 'Indexing stopped safely; it can resume later.'
+                : 'Full index pass finished: ${result.processed} processed, ${result.failed} failed.');
+      });
+      if (_controller.text.trim().isNotEmpty) await _runIndexedSearch();
+    } catch (error) {
+      if (mounted) setState(() => _aiStatus = 'Indexing error: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _aiIndexing = false;
+          _aiProgress = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _toggleBackgroundIndex(bool enabled) async {
+    setState(() => _backgroundEnabled = enabled);
+    await _smart.setBackgroundEnabled(enabled);
+  }
+
+  Future<void> _toggleArabicOcr(bool enabled) async {
+    setState(() => _arabicOcrEnabled = enabled);
+    await AppPrefs.instance.setArabicOcrEnabled(enabled);
+  }
+
+  Future<void> _retryFailedAi() async {
+    await _smart.retryFailed();
+    await _refreshAiStats();
+    if (mounted) setState(() => _aiStatus = 'Failed photos returned to the queue.');
+  }
 
   /// البحث باللون — بيقرأ من الألوان السائدة المفهرسة مسبقًا،
   /// فالنتيجة فورية بدون إعادة تحليل.
@@ -85,6 +293,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     setState(() {
       _results = items;
       _searching = false;
+      _searchStatus = items.isEmpty
+          ? 'No photo matched this color.'
+          : '${items.length} color result${items.length == 1 ? '' : 's'}';
     });
   }
 
@@ -103,6 +314,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _searchDebounce?.cancel();
     _controller.dispose();
     _transcript.dispose();
     super.dispose();
@@ -174,7 +386,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             children: [
               const IosLargeTitle(
                 title: 'Smart Search',
-                subtitle: 'Search by text, image, color or voice',
+                subtitle: 'Offline text/OCR/color • image & voice prototypes',
               ),
 
               Padding(
@@ -184,6 +396,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   hint: _hintForMethod,
                   listening: _voice == VoiceState.recording,
                   onMic: _toggleRecording,
+                  onChanged: _onQueryChanged,
+                  onSubmitted: (_) => _runIndexedSearch(),
                 ),
               ),
 
@@ -215,7 +429,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     SearchScope.videos: 'Videos',
                     SearchScope.all: 'All',
                   },
-                  onChanged: (s) => setState(() => _scope = s),
+                  onChanged: (scope) {
+                    setState(() => _scope = scope);
+                    _runIndexedSearch();
+                  },
                 ),
               ),
 
@@ -231,7 +448,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         SearchMode.general: 'General',
                         SearchMode.precise: 'Precise',
                       },
-                      onChanged: (m) => setState(() => _mode = m),
+                      onChanged: (mode) {
+                        setState(() => _mode = mode);
+                        _runIndexedSearch();
+                      },
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -249,21 +469,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               if (_method == SearchMethod.image) _buildImagePicker(),
               if (_method == SearchMethod.voice) _buildVoicePanel(),
 
-              const IosSectionHeader('OCR'),
-              IosCard(
-                padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
-                child: IosRow(
-                  icon: Icons.text_fields_rounded,
-                  iconBg: AppColors.skyBlue,
-                  title: 'Search text inside images',
-                  subtitle: 'Extract text from photos while searching',
-                  showDivider: false,
-                  trailing: IosSwitch(
-                    value: _useOcr,
-                    onChanged: (v) => setState(() => _useOcr = v),
-                  ),
-                ),
-              ),
+              const IosSectionHeader('Offline AI index'),
+              _buildAiIndexCard(),
 
               IosSectionHeader(
                   _results.isEmpty ? 'Results' : 'Results (${_results.length})'),
@@ -306,7 +513,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           final active = e.key == _method;
           final (icon, label) = e.value;
           return GestureDetector(
-            onTap: () => setState(() => _method = e.key),
+            onTap: () {
+              setState(() => _method = e.key);
+              if (e.key == SearchMethod.text || e.key == SearchMethod.ocr) {
+                _runIndexedSearch();
+              }
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 170),
               width: 78,
@@ -390,7 +602,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         const IosCard(
           child: DottedPlaceholder(
             icon: Icons.add_photo_alternate_outlined,
-            label: 'Pick an image to find similar ones',
+            label: 'Image similarity UI prototype — model not connected yet',
           ),
         ),
       ],
@@ -521,9 +733,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     Expanded(
                       child: Text(
                         _scope == SearchScope.videos
-                            ? 'Audio is matched against video soundtracks.'
-                            : 'Speech is converted to text, then matched '
-                                'against photos.',
+                            ? 'Video-audio matching is a UI prototype and is not connected yet.'
+                            : 'Voice recording is a UI prototype; transcription is not connected yet.',
                         style: const TextStyle(
                             fontSize: 11.5, color: AppColors.textSecondary),
                       ),
@@ -604,7 +815,98 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
-  /// النتائج — شبكة صور حقيقية للبحث باللون، وحالة فارغة لغيره.
+  Widget _buildAiIndexCard() {
+    final s = _aiStats;
+    return IosCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Indexed ${s.indexedImages}/${s.totalImages}  •  Failed ${s.failedImages}\n'
+                  'Faces ${s.detectedFaces}  •  People ${s.people}  •  Arabic OCR ${s.arabicOcrImages}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+              if (_aiIndexing)
+                IconButton(
+                  tooltip: 'Stop after current step',
+                  onPressed: () => setState(() => _cancelAiIndex = true),
+                  icon: const Icon(Icons.stop_circle_outlined,
+                      color: AppColors.errorRed),
+                ),
+            ],
+          ),
+          if (_aiProgress != null) ...[
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: _aiProgress!.clamp(0.0, 1.0),
+              color: AppColors.navyDeep,
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            _aiStatus,
+            style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: _aiIndexing ? null : _indexRecentAi,
+                icon: const Icon(Icons.bolt_rounded, size: 18),
+                label: const Text('Index latest 20'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _aiIndexing ? null : _indexAllAi,
+                icon: const Icon(Icons.all_inclusive_rounded, size: 18),
+                label: const Text('Index all'),
+              ),
+              if (s.failedImages > 0)
+                TextButton.icon(
+                  onPressed: _aiIndexing ? null : _retryFailedAi,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text('Retry failed (${s.failedImages})'),
+                ),
+            ],
+          ),
+          const Divider(height: 20, color: kIosSeparator),
+          IosRow(
+            icon: Icons.battery_saver_outlined,
+            iconBg: AppColors.mintAccent,
+            title: 'Background AI indexing',
+            subtitle: 'Runs in small Android slices; low battery blocks background only',
+            showDivider: true,
+            trailing: IosSwitch(
+              value: _backgroundEnabled,
+              onChanged: _toggleBackgroundIndex,
+            ),
+          ),
+          IosRow(
+            icon: Icons.translate_rounded,
+            iconBg: AppColors.skyBlue,
+            title: 'Arabic OCR',
+            subtitle: 'Offline Tesseract Arabic pass when the image looks text-heavy',
+            showDivider: false,
+            trailing: IosSwitch(
+              value: _arabicOcrEnabled,
+              onChanged: _toggleArabicOcr,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// النتائج — شبكة صور حقيقية للبحث باللون وبالفهرس الذكي المحلي.
   Widget _buildResults() {
     if (_searching) {
       return const IosCard(
@@ -663,9 +965,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   size: 30, color: AppColors.navyDeep.withValues(alpha: 0.5)),
             ),
             const SizedBox(height: 14),
-            const Text(
-              'Start a search to see results',
-              style: TextStyle(
+            Text(
+              _searchStatus,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 14,
                   fontWeight: FontWeight.w500),

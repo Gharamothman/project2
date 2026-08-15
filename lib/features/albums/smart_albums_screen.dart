@@ -12,8 +12,9 @@ import 'indexing_providers.dart';
 // ═══════════════════════════════════════════════════════════════
 // تنظيم الصور والألبومات الذكية.
 //
-// المرحلة الأولى شغّالة فعليًا: الفهرسة + كشف المكرّر.
-// الباقي (الوجوه، الوصف التلقائي) لسا واجهة.
+// فهرسة ObjectBox + كشف المكرّر شغّالين من نسخة الفريق.
+// ألبومات الأشخاص الحقيقية مربوطة بمحرك الوجوه المدموج من v2.1.1.
+// الوصف التلقائي ما زال خيار واجهة ولم نربطه بمودل في هذه النسخة.
 // ═══════════════════════════════════════════════════════════════
 
 class SmartAlbumsScreen extends ConsumerStatefulWidget {
@@ -170,17 +171,17 @@ class _SmartAlbumsScreenState extends ConsumerState<SmartAlbumsScreen> {
                             fontSize: 13,
                             fontWeight: FontWeight.w600)),
                   )),
-              SizedBox(
-                height: 108,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: 6,
-                  itemBuilder: (_, i) => _PersonBubble(
-                    name: i == 5 ? 'Unnamed' : 'Person ${i + 1}',
-                    count: (12 - i * 2).clamp(1, 99),
-                    onTap: () => context.push(AppRoutes.personAlbum,
-                        extra: i == 5 ? 'Unnamed' : 'Person ${i + 1}'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: IosCard(
+                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
+                  child: IosRow(
+                    icon: Icons.face_retouching_natural_rounded,
+                    iconBg: AppColors.skyBlue,
+                    title: 'Real people albums',
+                    subtitle: 'Local face grouping • albums appear after 3 photos',
+                    showDivider: false,
+                    onTap: () => context.push(AppRoutes.people),
                   ),
                 ),
               ),
